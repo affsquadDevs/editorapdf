@@ -44,8 +44,12 @@ it.each([
     // Keep the browser's real document origin while serving app assets from loopback.
     // Fulfill the ad loader with inert JS and abort all other external requests.
     await context.route('**/*', async (route) => {
-      const url = new URL(route.request().url())
+      const request = route.request()
+      const url = new URL(request.url())
       if (url.origin === origin) {
+        // Only HTML and scripts are needed to hydrate this page. In particular,
+        // Chrome may cancel a favicon request while Playwright is proxying it.
+        if (!['document', 'script'].includes(request.resourceType())) return route.abort()
         url.protocol = upstream.protocol
         url.host = upstream.host
         const response = await route.fetch({ url: url.href, maxRedirects: 0, maxRetries: 1 })
