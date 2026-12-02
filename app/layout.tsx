@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import Script from 'next/script'
+import AdSense from './components/AdSense'
 
 const siteUrl = 'https://editorapdf.com'
 const siteName = 'EditoraPDF'
@@ -93,6 +94,11 @@ export default function RootLayout({
 }: {
   children: React.ReactNode
 }) {
+  const isProductionDeployment = process.env.NODE_ENV === 'production'
+    && process.env.VERCEL === '1'
+    && process.env.VERCEL_ENV === 'production'
+    && process.env.VERCEL_TARGET_ENV === 'production'
+
   // Static <html lang="en"> so every route can be statically/edge-rendered (no headers()).
   // Localized routes correct documentElement.lang on the client via the [locale] layout;
   // the non-locale tree (blog, site-index) is English, so "en" is already correct there.
@@ -112,16 +118,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           }}
         />
         {/* End Google Tag Manager */}
-        {/* Google AdSense — lazyOnload: ads are below the fold, so defer until the
-            browser is idle to protect LCP/INP/TBT instead of competing during load. */}
-        <Script
-          id="adsense-script"
-          async
-          strategy="lazyOnload"
-          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2980943706375055"
-          crossOrigin="anonymous"
-        />
-        {/* End Google AdSense */}
+        {isProductionDeployment && <AdSense />}
         {/* Trustpilot TrustBox script — below-fold footer widget; lazyOnload to keep it
             off the critical path. */}
         <Script
@@ -131,7 +128,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
         />
         {/* End Trustpilot TrustBox script */}
         
-        <link rel="dns-prefetch" href="https://pagead2.googlesyndication.com" />
         <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
         <link rel="dns-prefetch" href="https://widget.trustpilot.com" />
         <link rel="preload" href="/logo.svg" as="image" type="image/svg+xml" fetchPriority="high" />
