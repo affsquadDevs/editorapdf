@@ -4,7 +4,6 @@ export const faqDataEs: FAQItem[] = [
   {
     question: '¿Cómo puedo editar un PDF en línea gratis?',
     answer: 'Visita EditoraPDF, haz clic en "Editar PDF" o arrastra y suelta tu archivo PDF en el navegador. No se requiere instalación ni registro. Puedes comenzar a editar texto, agregar imágenes, anotar y modificar tu documento PDF de forma completamente gratuita.',
-    keywords: ['editar pdf en línea gratis', 'cómo editar pdf', 'editor pdf gratuito'],
   },
   {
     question: '¿Necesito instalar software para editar archivos PDF?',
@@ -16,7 +15,7 @@ export const faqDataEs: FAQItem[] = [
   },
   {
     question: '¿Mi archivo PDF está seguro? ¿Dónde se almacena?',
-    answer: 'Tus archivos PDF son 100% seguros y privados. Toda la edición se realiza localmente en tu navegador — tus archivos nunca salen de tu dispositivo y nunca se cargan en nuestros servidores. Una vez que cierres el navegador, todos los datos se borran automáticamente.',
+    answer: 'Los PDF se editan de forma local en tu navegador. El editor puede guardar una copia de recuperación en el navegador de este dispositivo. Tus PDF nunca se envían a nuestros servidores.',
   },
   {
     question: '¿Qué puedo hacer con este editor de PDF?',
@@ -40,7 +39,7 @@ export const faqDataEs: FAQItem[] = [
   },
   {
     question: '¿Puedo editar documentos PDF escaneados?',
-    answer: 'Puedes agregar anotaciones, sellos, imágenes y formas a PDFs escaneados. Sin embargo, editar el texto real en documentos escaneados requiere OCR (reconocimiento óptico de caracteres), que actualmente no está soportado. Puedes agregar nuevas superposiciones de texto sobre el contenido escaneado.',
+    answer: 'Puedes añadir anotaciones, sellos, imágenes, formas o texto superpuesto a un PDF escaneado. Usa la herramienta OCR para reconocer el texto de las páginas escaneadas.',
   },
   {
     question: '¿Cómo guardo mi PDF editado?',
@@ -64,7 +63,7 @@ export const faqDataEs: FAQItem[] = [
   },
   {
     question: '¿Cuál es el editor de PDF más privado?',
-    answer: 'EditoraPDF es uno de los editores de PDF más privados disponibles. Todo el procesamiento se realiza localmente en tu navegador — sin cargas al servidor, sin almacenamiento de datos, sin rastreo. Tus PDFs nunca salen de tu dispositivo. El código de código abierto te permite verificar las afirmaciones de privacidad por ti mismo.',
+    answer: 'EditoraPDF procesa los PDF en tu navegador sin enviarlos a un servidor. Puedes consultar el código abierto en GitHub para ver cómo funciona.',
   },
   {
     question: '¿Existe una alternativa de código abierto a Adobe Acrobat?',

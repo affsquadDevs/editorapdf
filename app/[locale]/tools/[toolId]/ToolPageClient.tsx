@@ -3,13 +3,13 @@
 import { useParams, useRouter } from 'next/navigation';
 import { allTools } from '../../../components/ToolsPanel';
 import ToolView from '../../../components/ToolView';
-import ToolFAQ from '../../../components/ToolFAQ';
+import type { ReactNode } from 'react';
 import Header from '../../../components/Header';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useAppTranslations } from '../../../i18n/TranslationProvider';
 
-export default function LocalizedToolPage() {
+export default function LocalizedToolPage({ faq }: { faq: ReactNode }) {
   const params = useParams();
   const router = useRouter();
   const { locale, t } = useAppTranslations();
@@ -47,7 +47,7 @@ export default function LocalizedToolPage() {
           titleAs="h1"
         />
       </div>
-      <ToolFAQ toolId={tool.id} />
+      {faq}
       <div className="pb-12" />
     </main>
   );

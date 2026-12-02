@@ -10,9 +10,8 @@ import type { AppLocale } from '../../../../i18n/config'
 const siteUrl = 'https://editorapdf.com'
 const slug = 'how-to-convert-pdf-to-csv-online'
 const postPath = `/blog/${slug}`
-const heroImage = '/blog/How to Convert PDF to CSV Online_ Complete Guide to Extracting Tables from PDF Files.png'
-const ogImage = `${siteUrl}/images/blog/how-to-convert-pdf-to-csv-online-hero.png`
-const articleImage = `${siteUrl}/blog/How to Convert PDF to Excel Online_ Complete Guide to PDF to Spreadsheet Conversion.png`
+const heroImage = '/og/og-image.png'
+const heroImageUrl = new URL(heroImage, siteUrl).href
 const datePublished = '2026-02-22'
 const dateModified = '2026-02-22'
 
@@ -404,13 +403,13 @@ export function meta(locale: AppLocale): Metadata {
       description: c.ogDesc,
       url,
       siteName: 'EditoraPDF',
-      images: [{ url: ogImage, width: 1200, height: 630, alt: c.ogImageAlt }],
+      images: [{ url: heroImageUrl, width: 1200, height: 630, alt: 'EditoraPDF' }],
     },
     twitter: {
       card: 'summary_large_image',
       title: c.twTitle,
       description: c.twDesc,
-      images: [ogImage],
+      images: [heroImageUrl],
     },
     alternates: localeAlternates(locale, postPath),
   }
@@ -446,7 +445,7 @@ export function schemas(locale: AppLocale): Record<string, unknown>[] {
     '@id': `${url}#article`,
     headline: c.artHeadline,
     description: c.artDesc,
-    image: articleImage,
+    image: heroImageUrl,
     inLanguage: locale,
     author: { '@type': 'Organization', name: 'EditoraPDF Team', url: siteUrl },
     publisher: {
@@ -492,7 +491,7 @@ export function Article({ locale }: { locale: AppLocale }) {
       <div className="relative w-full h-[400px] md:h-[500px] overflow-hidden bg-surface-800">
         <Image fill priority sizes="100vw"
           src={heroImage}
-          alt={c.heroAlt}
+          alt=""
           className="w-full h-full object-cover shadow-[inset_0_0_200px_100px_rgba(0,0,0,0.8),0_0_100px_50px_rgba(0,0,0,0.6)]"
           style={{
             boxShadow: 'inset 0 0 200px 100px rgba(0,0,0,0.8), 0 0 100px 50px rgba(0,0,0,0.6)'

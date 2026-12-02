@@ -11,7 +11,7 @@ const siteUrl = 'https://editorapdf.com'
 const slug = 'how-to-convert-images-to-pdf-online'
 const postPath = `/blog/${slug}`
 const heroImage = '/blog/How to Convert Images to PDF Online_ Complete Guide to Image to PDF Conversion.png'
-const ogImage = '/images/blog/how-to-convert-images-to-pdf-online-hero.png'
+const heroImageUrl = new URL(heroImage, siteUrl).href
 const datePublished = '2026-02-22'
 const dateModified = '2026-02-22'
 
@@ -452,13 +452,13 @@ export function meta(locale: AppLocale): Metadata {
       description: c.ogDesc,
       url,
       siteName: 'EditoraPDF',
-      images: [{ url: `${siteUrl}${ogImage}`, width: 1200, height: 630, alt: c.heroAlt }],
+      images: [{ url: heroImageUrl, width: 1536, height: 1024, alt: c.heroAlt }],
     },
     twitter: {
       card: 'summary_large_image',
       title: c.twTitle,
       description: c.twDesc,
-      images: [`${siteUrl}${ogImage}`],
+      images: [heroImageUrl],
     },
     alternates: localeAlternates(locale, postPath),
   }
@@ -494,7 +494,7 @@ export function schemas(locale: AppLocale): Record<string, unknown>[] {
     '@id': `${url}#article`,
     headline: c.artHeadline,
     description: c.artDesc,
-    image: `${siteUrl}${heroImage}`,
+    image: heroImageUrl,
     inLanguage: locale,
     author: { '@type': 'Organization', name: 'EditoraPDF Team', url: siteUrl },
     publisher: {
@@ -656,7 +656,7 @@ export function Article({ locale }: { locale: AppLocale }) {
                 {c.s3p3}
               </p>
               <p className="text-surface-300 leading-relaxed">
-                {c.s3p4a}<Link href={L('/Images-to-pdf')} className="text-primary-400 hover:text-primary-300 underline">{c.s3p4link}</Link>{c.s3p4b}
+                {c.s3p4a}<Link href={L('/tools/images-to-pdf')} className="text-primary-400 hover:text-primary-300 underline">{c.s3p4link}</Link>{c.s3p4b}
               </p>
             </section>
 
@@ -669,7 +669,7 @@ export function Article({ locale }: { locale: AppLocale }) {
               <div className="mb-6">
                 <h3 className="text-2xl font-semibold text-white mb-3">{c.st1h}</h3>
                 <p className="text-surface-300 leading-relaxed mb-4">
-                  {c.st1p1a}<Link href={L('/Images-to-pdf')} className="text-primary-400 hover:text-primary-300 underline">{c.st1p1link}</Link>{c.st1p1b}
+                  {c.st1p1a}<Link href={L('/tools/images-to-pdf')} className="text-primary-400 hover:text-primary-300 underline">{c.st1p1link}</Link>{c.st1p1b}
                 </p>
                 <p className="text-surface-300 leading-relaxed">
                   {c.st1p2}
@@ -1030,7 +1030,7 @@ export function Article({ locale }: { locale: AppLocale }) {
                 <div>
                   <h3 className="text-xl font-semibold text-white mb-2">{c.fv1q}</h3>
                   <p className="text-surface-300 leading-relaxed">
-                    {c.fv1a1}<Link href={L('/Images-to-pdf')} className="text-primary-400 hover:text-primary-300 underline">{c.fv1aLink}</Link>{c.fv1a2}
+                    {c.fv1a1}<Link href={L('/tools/images-to-pdf')} className="text-primary-400 hover:text-primary-300 underline">{c.fv1aLink}</Link>{c.fv1a2}
                   </p>
                 </div>
 
@@ -1142,7 +1142,7 @@ export function Article({ locale }: { locale: AppLocale }) {
                 <li>{c.s8m8}</li>
               </ul>
               <p className="text-surface-300 leading-relaxed mb-4">
-                {c.s8p4a}<Link href={L('/Images-to-pdf')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link1}</Link>{c.s8p4b}<Link href={L('/edit')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link2}</Link>{c.s8p4c}<Link href={L('/tools/compress')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link3}</Link>{c.s8p4d}<Link href={L('/tools/merge')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link4}</Link>{c.s8p4e}
+                {c.s8p4a}<Link href={L('/tools/images-to-pdf')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link1}</Link>{c.s8p4b}<Link href={L('/edit')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link2}</Link>{c.s8p4c}<Link href={L('/tools/compress')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link3}</Link>{c.s8p4d}<Link href={L('/tools/merge')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link4}</Link>{c.s8p4e}
               </p>
               <p className="text-surface-300 leading-relaxed">
                 {c.s8p5}

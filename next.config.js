@@ -64,16 +64,6 @@ const nextConfig = {
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
   },
   
-  // Legacy tool ids that were renamed (old links still live in indexed blog posts).
-  // Redirects run before middleware, so the locale-prefixed form is handled here too.
-  async redirects() {
-    const locale = '(en|uk|de|es|fr|it)'
-    return [
-      { source: '/tools/edit-metadata', destination: '/tools/metadata', permanent: true },
-      { source: `/:locale${locale}/tools/edit-metadata`, destination: '/:locale/tools/metadata', permanent: true },
-    ]
-  },
-
   // Headers for SEO and security
   async headers() {
     return [

@@ -39,9 +39,9 @@ export const toolsMeta: Record<string, ToolMeta> = {
   'pdf-to-html':       { id: 'pdf-to-html',       title: 'PDF to HTML',            description: 'Convert PDF document to a web page' },
   'pdf-to-markdown':   { id: 'pdf-to-markdown',   title: 'PDF to Markdown',        description: 'Convert PDF content to Markdown format' },
   'pdf-to-pptx':       { id: 'pdf-to-pptx',       title: 'PDF to PowerPoint',      description: 'Convert PDF pages to PPTX presentation' },
-  'html-to-pdf':       { id: 'html-to-pdf',       title: 'HTML to PDF',            description: 'Convert any webpage or HTML file to PDF' },
-  'word-to-pdf':       { id: 'word-to-pdf',       title: 'Word to PDF',            description: 'Convert DOCX / DOC documents to PDF' },
-  'excel-to-pdf':      { id: 'excel-to-pdf',      title: 'Excel to PDF',           description: 'Convert XLSX spreadsheets to PDF' },
+  'html-to-pdf':       { id: 'html-to-pdf',       title: 'HTML to PDF',            description: 'Convert a saved HTML file to PDF' },
+  'word-to-pdf':       { id: 'word-to-pdf',       title: 'Word to PDF',            description: 'Convert DOCX documents to PDF' },
+  'excel-to-pdf':      { id: 'excel-to-pdf',      title: 'Excel to PDF',           description: 'Convert visible sheets from XLS or XLSX to PDF' },
   'ocr':               { id: 'ocr',               title: 'OCR PDF',                description: 'Recognize text in scanned PDFs and make them searchable' },
   // Edit & Enhance
   'compress':          { id: 'compress',          title: 'Compress PDF',           description: 'Reduce file size while maintaining quality' },

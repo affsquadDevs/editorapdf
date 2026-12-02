@@ -1,117 +1,63 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { defaultLocale, detectPreferredLocale, isSupportedLocale } from './i18n/config';
-import { isMigratedBlogSlug } from './app/data/blog/migrated';
+import { defaultLocale, detectPreferredLocale, isSupportedLocale, normalizeLocale } from './i18n/config';
 
-const PUBLIC_FILE = /\.(.*)$/;
-const LOCALE_AWARE_PREFIXES = [
-	'/',
-	'/about',
-	'/contact',
-	'/tools',
-	'/edit',
-	'/how-it-works',
-	'/blog',
-	'/faq',
-	'/terms',
-	'/privacy-policy',
-	'/your-files-stay-private',
-] as const;
+const LOCALE_AWARE_SECTIONS = new Set([
+	'about', 'contact', 'tools', 'edit', 'how-it-works', 'blog',
+	'faq', 'terms', 'privacy-policy', 'your-files-stay-private',
+]);
+
+// URLs previously published in guides, and the original metadata-tool slug.
+const LEGACY_PATHS = new Map([
+	['/edit-pdf', '/edit'],
+	['/images-to-pdf', '/tools/images-to-pdf'],
+	['/deletepages', '/tools/delete-pages'],
+	['/digital-signature', '/tools/sign'],
+	['/duplicate-pages', '/tools/duplicate-pages'],
+	['/extractpages', '/tools/extract-pages'],
+	['/insert-blank-pages', '/tools/insert-blank'],
+	['/redact', '/tools/redact'],
+	['/reverse-page-order', '/tools/reverse-order'],
+	['/split-by-bookmarks', '/tools/split-by-bookmarks'],
+	['/blog/how-to-convert-pdf-to-html-online', '/blog/pdf-to-html'],
+	['/tools/edit-metadata', '/tools/metadata'],
+]);
+
+const CRAWLER = /bot|crawler|spider|slurp|bingpreview|facebookexternalhit|yandex|yeti|sogou|ahrefs|mj12/i;
 
 export function middleware(req: NextRequest) {
 	const { pathname } = req.nextUrl;
-	const userAgent = req.headers.get('user-agent') ?? '';
-	// Avoid locale redirects for crawlers; otherwise indexing can skew to a non-default locale.
-	const isBot =
-		/bot|crawler|spider|slurp|bingpreview|facebookexternalhit|facebot|twitterbot|linkedinbot|duckduckbot|baiduspider|yandex|yeti|sogou|exabot|semrush|ahrefs|mj12/i.test(
-			userAgent
-		);
+	const segment = pathname.split('/', 2)[1];
+	const pathLocale = isSupportedLocale(segment) ? normalizeLocale(segment) : undefined;
+	const subPath = pathLocale ? pathname.slice(segment.length + 1) : pathname;
+	const canonicalPath = LEGACY_PATHS.get(subPath.toLowerCase());
 
-	// Skip public files and API routes
-	if (
-		PUBLIC_FILE.test(pathname) ||
-		pathname.startsWith('/api') ||
-		pathname.startsWith('/_next') ||
-		pathname.startsWith('/favicon') ||
-		pathname.startsWith('/og') ||
-		pathname.startsWith('/robots') ||
-		pathname.startsWith('/sitemap')
-	) {
-		return;
+	if (pathLocale && !canonicalPath && pathLocale === segment) {
+		const headers = new Headers(req.headers);
+		headers.set('x-locale', pathLocale);
+		headers.set('x-pathname', pathname);
+		return NextResponse.next({ request: { headers } });
 	}
+	if (!pathLocale && !canonicalPath && pathname !== '/' && !LOCALE_AWARE_SECTIONS.has(segment)) return;
 
+	const isCrawler = CRAWLER.test(req.headers.get('user-agent') ?? '');
 	const cookieLocale = req.cookies.get('NEXT_LOCALE')?.value;
-	const detected = isBot
+	const locale = pathLocale ?? (isCrawler
 		? defaultLocale
 		: isSupportedLocale(cookieLocale)
-			? cookieLocale
-			: detectPreferredLocale(req.headers.get('accept-language'));
+			? normalizeLocale(cookieLocale)
+			: detectPreferredLocale(req.headers.get('accept-language')));
 
-	// If URL already has locale prefix, forward with x-locale and x-pathname headers
-	// so server components and generateMetadata can access locale + pathname.
-	const pathLocale = pathname.split('/')[1];
-	const hasLocalePrefix = isSupportedLocale(pathLocale);
-	const activeLocale = hasLocalePrefix ? pathLocale : detected;
-
-	// Normalize locale-aware non-prefixed routes into the preferred locale path.
-	if (!hasLocalePrefix) {
-		const shouldRedirect =
-			pathname === '/' ||
-			LOCALE_AWARE_PREFIXES.some((prefix) => prefix !== '/' && pathname.startsWith(prefix + '/')) ||
-			LOCALE_AWARE_PREFIXES.includes(pathname as (typeof LOCALE_AWARE_PREFIXES)[number]);
-
-		if (shouldRedirect) {
-			const redirectPath = pathname === '/' ? `/${detected}` : `/${detected}${pathname}`;
-			// clone() keeps the query string (campaign / deep-link parameters); new URL(path, base) would drop it.
-			const redirectUrl = req.nextUrl.clone();
-			redirectUrl.pathname = redirectPath;
-			// 308 (permanent) for crawlers — their target is deterministically the default
-			// locale, so link equity consolidates on the /<defaultLocale>/… URLs. For humans
-			// the target depends on Accept-Language/cookie, so keep 307 (temporary) to avoid
-			// the browser caching a locale-specific redirect.
-			return NextResponse.redirect(redirectUrl, isBot ? 308 : 307);
-		}
+	const destination = req.nextUrl.clone();
+	const targetPath = canonicalPath ?? subPath;
+	destination.pathname = `/${locale}${targetPath === '/' ? '' : targetPath}`;
+	const response = NextResponse.redirect(destination, pathLocale || isCrawler ? 308 : 307);
+	if (!pathLocale) {
+		response.headers.set('Cache-Control', 'private, no-store');
+		response.headers.set('Vary', 'Accept-Language, Cookie, User-Agent');
 	}
-
-	// Legacy English blog posts live under `app/blog/[slug]` only. Locale-prefixed URLs like
-	// `/en/blog/slug` rewrite internally to `/blog/slug` so the route matches while the URL bar
-	// stays localized. MIGRATED slugs have a real localized route at `app/[locale]/blog/[slug]`,
-	// so they must NOT be rewritten — let them fall through to that route.
-	if (hasLocalePrefix) {
-		const segments = pathname.split('/').filter(Boolean);
-		if (
-			segments.length === 3 &&
-			segments[1] === 'blog' &&
-			isSupportedLocale(segments[0]) &&
-			/^[a-z0-9-]+$/i.test(segments[2]) &&
-			!isMigratedBlogSlug(segments[2])
-		) {
-			const requestHeaders = new Headers(req.headers);
-			requestHeaders.set('x-locale', activeLocale);
-			requestHeaders.set('x-pathname', pathname);
-			return NextResponse.rewrite(new URL(`/blog/${segments[2]}`, req.url), {
-				request: { headers: requestHeaders },
-			});
-		}
-	}
-
-	const requestHeaders = new Headers(req.headers);
-	requestHeaders.set('x-locale', activeLocale);
-	requestHeaders.set('x-pathname', pathname);
-
-	return NextResponse.next({
-		request: { headers: requestHeaders },
-	});
+	return response;
 }
 
 export const config = {
-	matcher: [
-		/*
-		 * Match all pathnames except for:
-		 * - /_next (Next.js internals)
-		 * - /api (API routes)
-		 * - /static (static files)
-		 * - all files with an extension (e.g. .png, .jpg, .css, .js)
-		 */
-		'/((?!api|_next|static|.*\\..*).*)'
-	]
+	matcher: ['/((?!api|_next|static|.*\\..*).*)'],
 };

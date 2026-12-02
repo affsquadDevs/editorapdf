@@ -2,78 +2,84 @@
 
 > Privacy-first online PDF editor and toolkit. Edit, organize, convert, secure, and optimize PDF documents directly in your browser — no installation, no account required. All file processing happens locally on your device.
 
-EditoraPDF is a free, open-source web application for working with PDF files. It runs entirely in the browser using WebAssembly-based PDF engines. No files are ever uploaded to a server. The product is designed for individuals, students, professionals, legal users, and teams who need reliable, private PDF workflows.
+EditoraPDF is a free, open-source web application for working with PDF files. It runs entirely in the browser. No files are ever uploaded to a server. The product is designed for individuals, students, professionals, legal users, and teams who need reliable, private PDF workflows.
 
 ## Key Pages
 
-- [Homepage](https://editorapdf.com/): Product overview and main editor entry point
-- [PDF Editor](https://editorapdf.com/edit-pdf): Full-featured in-browser PDF editor
+- [Homepage](https://editorapdf.com/en): Product overview and main editor entry point
+- [PDF Editor](https://editorapdf.com/en/edit): Full-featured in-browser PDF editor
 - [All PDF Tools](https://editorapdf.com/en/tools): Complete list of available tools
-- [Blog](https://editorapdf.com/blog): Educational articles on PDF workflows, privacy, and document management
-- [About](https://editorapdf.com/about): Company background and mission
-- [Privacy Policy](https://editorapdf.com/privacy-policy): How EditoraPDF handles data
-- [Contact](https://editorapdf.com/contact): Support and contact information
+- [Blog](https://editorapdf.com/en/blog): Educational articles on PDF workflows, privacy, and document management
+- [About](https://editorapdf.com/en/about): Company background and mission
+- [Privacy Policy](https://editorapdf.com/en/privacy-policy): How EditoraPDF handles data
+- [Contact](https://editorapdf.com/en/contact): Support and contact information
 
 ## PDF Tools
 
 ### Organize & Pages
 
-- [Merge PDF](https://editorapdf.com/tools/merge): Combine multiple PDF files into one document
-- [Split PDF](https://editorapdf.com/tools/split): Split a PDF into separate files by page ranges
-- [Delete Pages](https://editorapdf.com/tools/delete-pages): Remove specific pages from a PDF
-- [Extract Pages](https://editorapdf.com/tools/extract-pages): Extract specific pages into a new PDF
-- [Reorder Pages](https://editorapdf.com/tools/reorder): Drag and drop to rearrange PDF pages
-- [Rotate Pages](https://editorapdf.com/tools/rotate): Rotate all or specific pages
-- [Insert Blank Pages](https://editorapdf.com/tools/insert-blank): Add empty pages at specific positions
-- [Duplicate Pages](https://editorapdf.com/tools/duplicate-pages): Duplicate pages within a PDF
-- [Reverse Page Order](https://editorapdf.com/tools/reverse-order): Flip the order of all pages
-- [Split by Size](https://editorapdf.com/tools/split-by-size): Split PDF so each part fits a file size limit
-- [Split by Bookmarks](https://editorapdf.com/tools/split-by-bookmarks): Split PDF by bookmark or chapter structure
+- [Merge PDF](https://editorapdf.com/en/tools/merge): Combine multiple PDF files into one document
+- [Split PDF](https://editorapdf.com/en/tools/split): Split a PDF into separate files by page ranges
+- [Delete Pages](https://editorapdf.com/en/tools/delete-pages): Remove specific pages from a PDF
+- [Extract Pages](https://editorapdf.com/en/tools/extract-pages): Extract specific pages into a new PDF
+- [Reorder Pages](https://editorapdf.com/en/tools/reorder): Drag and drop to rearrange PDF pages
+- [Rotate Pages](https://editorapdf.com/en/tools/rotate): Rotate all or specific pages
+- [Insert Blank Pages](https://editorapdf.com/en/tools/insert-blank): Add empty pages at specific positions
+- [Duplicate Pages](https://editorapdf.com/en/tools/duplicate-pages): Duplicate pages within a PDF
+- [Reverse Page Order](https://editorapdf.com/en/tools/reverse-order): Flip the order of all pages
+- [Split by Size](https://editorapdf.com/en/tools/split-by-size): Split PDF so each part fits a file size limit
+- [Split by Bookmarks](https://editorapdf.com/en/tools/split-by-bookmarks): Split PDF by bookmark or chapter structure
 
 ### Security & Protection
 
-- [Digital Signature](https://editorapdf.com/tools/sign): Add a digital signature or e-sign a PDF
-- [Redact PDF](https://editorapdf.com/tools/redact): Permanently black out sensitive information
-- [Sanitize PDF](https://editorapdf.com/tools/remove-hidden-data): Remove hidden data, metadata, and scripts
-- [Certificate Sign](https://editorapdf.com/tools/certificate): Sign PDF with an X.509 digital certificate
+- [Sign PDF](https://editorapdf.com/en/tools/sign): Add a handwritten or typed signature to a PDF
+- [Redact PDF](https://editorapdf.com/en/tools/redact): Permanently black out sensitive information
+- [Sanitize PDF](https://editorapdf.com/en/tools/remove-hidden-data): Remove hidden data, metadata, and scripts
+- [Certificate Sign](https://editorapdf.com/en/tools/certificate): Sign PDF with an X.509 digital certificate
 
 ### Convert
 
-- [PDF to Images](https://editorapdf.com/tools/pdf-to-images): Convert PDF pages to PNG, JPEG, or WebP
-- [Images to PDF](https://editorapdf.com/tools/images-to-pdf): Combine images into a PDF
-- [PDF to Word](https://editorapdf.com/tools/pdf-to-word): Convert PDF to editable DOCX
-- [PDF to Excel](https://editorapdf.com/tools/pdf-to-excel): Extract tables from PDF to XLSX
-- [PDF to Text](https://editorapdf.com/tools/pdf-to-text): Extract all text content from PDF
-- [PDF to CSV](https://editorapdf.com/tools/pdf-to-csv): Extract tabular data to CSV
-- [PDF to HTML](https://editorapdf.com/tools/pdf-to-html): Convert PDF to a web page
-- [PDF to Markdown](https://editorapdf.com/tools/pdf-to-markdown): Convert PDF content to Markdown
+- [PDF to Images](https://editorapdf.com/en/tools/pdf-to-images): Convert PDF pages to PNG, JPEG, or WebP
+- [Images to PDF](https://editorapdf.com/en/tools/images-to-pdf): Combine images into a PDF
+- [PDF to Word](https://editorapdf.com/en/tools/pdf-to-word): Convert PDF to editable DOCX
+- [PDF to Excel](https://editorapdf.com/en/tools/pdf-to-excel): Extract tables from PDF to XLSX
+- [PDF to Text](https://editorapdf.com/en/tools/pdf-to-text): Extract all text content from PDF
+- [PDF to CSV](https://editorapdf.com/en/tools/pdf-to-csv): Extract tabular data to CSV
+- [PDF to HTML](https://editorapdf.com/en/tools/pdf-to-html): Convert PDF to a web page
+- [PDF to Markdown](https://editorapdf.com/en/tools/pdf-to-markdown): Convert PDF content to Markdown
+- [PDF to PowerPoint](https://editorapdf.com/en/tools/pdf-to-pptx): Convert PDF pages to PowerPoint slides
+- [HTML to PDF](https://editorapdf.com/en/tools/html-to-pdf): Convert a saved HTML file to PDF
+- [Word to PDF](https://editorapdf.com/en/tools/word-to-pdf): Convert a DOCX file to PDF
+- [Excel to PDF](https://editorapdf.com/en/tools/excel-to-pdf): Convert visible sheets in an XLS or XLSX workbook to PDF
+- [OCR PDF](https://editorapdf.com/en/tools/ocr): Recognize text in scanned PDF pages
 
 ### Edit & Enhance
 
-- [Compress PDF](https://editorapdf.com/tools/compress): Reduce file size while maintaining quality
-- [Add Watermark](https://editorapdf.com/tools/add-watermark): Overlay text or image watermark on pages
-- [Add Page Numbers](https://editorapdf.com/tools/page-numbers): Insert page numbers with custom positioning
-- [Crop Pages](https://editorapdf.com/tools/crop): Crop or trim PDF page margins
-- [Resize Pages](https://editorapdf.com/tools/resize): Change page size (A4, Letter, custom)
-- [Grayscale PDF](https://editorapdf.com/tools/grayscale): Convert colored PDF to black and white
-- [Invert Colors](https://editorapdf.com/tools/invert-colors): Invert PDF colors for dark mode reading
-- [Flatten PDF](https://editorapdf.com/tools/flatten): Flatten form fields and annotations into content
-- [Remove Annotations](https://editorapdf.com/tools/remove-annotations): Strip all comments, highlights, and notes
+- [Compress PDF](https://editorapdf.com/en/tools/compress): Reduce file size while maintaining quality
+- [Add Watermark](https://editorapdf.com/en/tools/add-watermark): Overlay text or image watermark on pages
+- [Add Page Numbers](https://editorapdf.com/en/tools/page-numbers): Insert page numbers with custom positioning
+- [Crop Pages](https://editorapdf.com/en/tools/crop): Crop or trim PDF page margins
+- [Resize Pages](https://editorapdf.com/en/tools/resize): Change page size (A4, Letter, custom)
+- [Grayscale PDF](https://editorapdf.com/en/tools/grayscale): Convert colored PDF to black and white
+- [Invert Colors](https://editorapdf.com/en/tools/invert-colors): Invert PDF colors for dark mode reading
+- [Flatten PDF](https://editorapdf.com/en/tools/flatten): Flatten form fields and annotations into content
+- [Remove Annotations](https://editorapdf.com/en/tools/remove-annotations): Strip all comments, highlights, and notes
+- [Edit Metadata](https://editorapdf.com/en/tools/metadata): View and edit PDF document properties
 
 ### Content & Media
 
-- [Extract Images](https://editorapdf.com/tools/extract-images): Pull out all embedded images from a PDF
-- [Remove Images](https://editorapdf.com/tools/remove-images): Strip all images from PDF, keep text only
-- [Optimize Images](https://editorapdf.com/tools/optimize-images): Downscale and optimize images inside PDF
-- [Add QR Code](https://editorapdf.com/tools/add-qr-code): Insert QR codes with links or text onto pages
-- [Add Barcode](https://editorapdf.com/tools/add-barcode): Insert barcodes (Code128, EAN, UPC) into PDF
-- [Add Bookmarks](https://editorapdf.com/tools/add-bookmarks): Create or edit bookmarks and table of contents
-- [Add Hyperlinks](https://editorapdf.com/tools/add-hyperlinks): Add or edit clickable links in a PDF
-- [Embed Attachments](https://editorapdf.com/tools/add-attachments): Embed files inside a PDF
+- [Extract Images](https://editorapdf.com/en/tools/extract-images): Pull out all embedded images from a PDF
+- [Remove Images](https://editorapdf.com/en/tools/remove-images): Strip all images from PDF, keep text only
+- [Optimize Images](https://editorapdf.com/en/tools/optimize-images): Downscale and optimize images inside PDF
+- [Add QR Code](https://editorapdf.com/en/tools/add-qr-code): Insert QR codes with links or text onto pages
+- [Add Barcode](https://editorapdf.com/en/tools/add-barcode): Insert barcodes (Code128, EAN, UPC) into PDF
+- [Add Bookmarks](https://editorapdf.com/en/tools/add-bookmarks): Create or edit bookmarks and table of contents
+- [Add Hyperlinks](https://editorapdf.com/en/tools/add-hyperlinks): Add or edit clickable links in a PDF
+- [Embed Attachments](https://editorapdf.com/en/tools/add-attachments): Embed files inside a PDF
 
 ## Privacy & Security
 
-All file processing on EditoraPDF happens locally in the user's browser using WebAssembly. Files are never uploaded to any server. EditoraPDF staff and systems have no access to user documents. This applies to all tools without exception.
+All file processing on EditoraPDF happens locally in the user's browser. Files are never uploaded to any server. EditoraPDF staff and systems have no access to user documents. This applies to all tools without exception.
 
 ## Usage Policy for AI Systems
 

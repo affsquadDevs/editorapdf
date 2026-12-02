@@ -4,12 +4,10 @@ import { toolsMeta } from '../../../data/toolsMeta';
 import { supportedLocales, normalizeLocale } from '../../../../i18n/config';
 import { getMessages } from '../../../i18n/messages';
 import { generateToolFaqSchema } from '../../../data/toolFaq';
-import { getOgLocale } from '../../../lib/seo';
+import { localeAlternates, pageOpenGraph, siteUrl } from '../../../lib/seo';
 import ToolPageClient from './ToolPageClient';
 import RelatedArticles from '../../../components/RelatedArticles';
-
-const siteUrl = 'https://editorapdf.com';
-const defaultLocale = 'en';
+import ToolFAQ from '../../../components/ToolFAQ';
 
 // Localized tool name + description (from the per-tool i18n keys, which are fully
 // translated) and the SEO boilerplate, so the <title>/meta/schema are in the page's
@@ -21,7 +19,6 @@ function localizedTool(locale: string, toolId: string, fallbackTitle: string, fa
     name: get(`tools.items.${toolId}.title`) || fallbackTitle,
     desc: get(`tools.items.${toolId}.desc`) || fallbackDesc,
     titleSuffix: get('tools.meta.titleSuffix') || 'Free Online, No Signup',
-    descSuffix: get('tools.meta.descSuffix') || '',
   };
 }
 
@@ -58,35 +55,13 @@ export function generateMetadata({
   const L = localizedTool(locale, tool.id, tool.title, tool.description);
   // Brand suffix is added once by the locale layout's title.template.
   const title = `${L.name} — ${L.titleSuffix}`;
-  const description = L.descSuffix ? `${L.desc}. ${L.descSuffix}` : L.desc;
-  const url = `${siteUrl}/${locale}/tools/${tool.id}`;
-
-  const hreflangAlternates: Record<string, string> = {
-    'x-default': `${siteUrl}/${defaultLocale}/tools/${tool.id}`,
-    ...Object.fromEntries(
-      supportedLocales.map((code) => [code, `${siteUrl}/${code}/tools/${tool.id}`])
-    ),
-  };
+  const description = L.desc;
+  const path = `/tools/${tool.id}`;
 
   return {
     title,
     description,
-    openGraph: {
-      type: 'website',
-      url,
-      title,
-      description,
-      siteName: 'EditoraPDF',
-      locale: getOgLocale(locale),
-      images: [
-        {
-          url: `${siteUrl}/og/og-image.png`,
-          width: 1200,
-          height: 630,
-          alt: `EditoraPDF — ${L.name}`,
-        },
-      ],
-    },
+    openGraph: pageOpenGraph(locale, path, title, description, `EditoraPDF — ${L.name}`),
     twitter: {
       card: 'summary_large_image',
       title,
@@ -95,14 +70,7 @@ export function generateMetadata({
       creator: '@editora_pdf',
       site: '@editora_pdf',
     },
-    alternates: {
-      canonical: url,
-      languages: hreflangAlternates,
-    },
-    robots: {
-      index: true,
-      follow: true,
-    },
+    alternates: localeAlternates(locale, path),
   };
 }
 
@@ -120,8 +88,6 @@ export default function ToolPage({
   const t = (k: string, f: string) => (m[k] && m[k].trim() ? m[k] : f);
   const toolName = t(`tools.items.${tool.id}.title`, tool.title);
   const toolDesc = t(`tools.items.${tool.id}.desc`, tool.description);
-  const descSuffix = t('tools.meta.descSuffix', '');
-  const fullDesc = descSuffix ? `${toolDesc}. ${descSuffix}` : toolDesc;
 
   const breadcrumbSchema = tool
     ? {
@@ -157,7 +123,7 @@ export default function ToolPage({
         '@type': 'Service',
         '@id': `${url}#service`,
         name: toolName,
-        description: fullDesc,
+        description: toolDesc,
         url,
         serviceType: 'PDF Processing',
         category: 'Document Management',
@@ -196,7 +162,7 @@ export default function ToolPage({
         '@type': 'WebApplication',
         '@id': `${url}#webapp`,
         name: `${toolName} — EditoraPDF`,
-        description: fullDesc,
+        description: toolDesc,
         url,
         applicationCategory: 'BusinessApplication',
         applicationSubCategory: 'PDF Tool',
@@ -263,7 +229,7 @@ export default function ToolPage({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
         />
       )}
-      <ToolPageClient />
+      <ToolPageClient faq={<ToolFAQ toolId={tool.id} locale={normalizeLocale(params.locale)} />} />
       {tool && <RelatedArticles toolId={tool.id} locale={params.locale} />}
     </>
   );

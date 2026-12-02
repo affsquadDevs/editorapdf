@@ -13,7 +13,7 @@
  *     long URLs, tables with content-based column widths that split across pages and repeat their
  *     header rows, images embedded from data: URIs (and fetched URLs in the browser).
  */
-import type { PDFDocument, PDFFont, PDFImage, PDFPage } from 'pdf-lib';
+import type { PDFDocument, PDFFont, PDFImage, PDFName, PDFPage } from 'pdf-lib';
 import { embedFontForText, sanitizeForFont, wrapText, normalizeText } from './unicodeText';
 
 /* ------------------------------------------------------------------------------------------ */
@@ -1020,8 +1020,8 @@ export async function renderFlowToPdf(blocks: FlowBlock[], options: FlowLayoutOp
   // and build ~15 operators per call (and drawText({ font }) registers two new /Font resource keys
   // every time), which made a 150k-cell sheet take minutes. Fonts are registered once per page and
   // the fill colour is only re-emitted when it changes.
-  const fontKeys = new WeakMap<PDFPage, Map<PDFFont, string>>();
-  const fontKeyOn = (p: PDFPage, font: PDFFont): string => {
+  const fontKeys = new WeakMap<PDFPage, Map<PDFFont, PDFName>>();
+  const fontKeyOn = (p: PDFPage, font: PDFFont): PDFName => {
     let keys = fontKeys.get(p);
     if (!keys) {
       keys = new Map();
@@ -1029,8 +1029,7 @@ export async function renderFlowToPdf(blocks: FlowBlock[], options: FlowLayoutOp
     }
     let key = keys.get(font);
     if (!key) {
-      p.setFont(font);
-      key = p.getFont()[1];
+      key = p.node.newFontDictionary(font.name, font.ref);
       keys.set(font, key);
     }
     return key;

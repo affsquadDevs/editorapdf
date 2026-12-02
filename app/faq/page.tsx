@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import Script from 'next/script'
 import { generateFAQSchema } from '../data/faq'
 import FAQ from '../components/FAQ'
 import Header from '../components/Header'
@@ -37,13 +36,12 @@ export default function FAQPage({ params }: { params?: { locale?: string } }) {
   const t = (k: string, f: string) => (m[k] && m[k].trim() ? m[k] : f)
 
   // FAQ Schema for SEO
-  const faqSchema = generateFAQSchema(siteUrl, locale)
+  const faqSchema = generateFAQSchema(locale)
 
   return (
     <>
       {/* FAQ Schema for SEO */}
-      <Script
-        id="jsonld-faq"
+      <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
       />
@@ -70,7 +68,7 @@ export default function FAQPage({ params }: { params?: { locale?: string } }) {
             </div>
 
             {/* FAQ Component */}
-            <FAQ />
+            <FAQ locale={locale} />
 
             {/* Additional Help */}
             <div className="mt-12 card p-8 text-center">

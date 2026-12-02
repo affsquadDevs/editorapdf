@@ -11,14 +11,13 @@ const siteUrl = 'https://editorapdf.com'
 const slug = 'how-to-add-headers-and-footers-to-pdf'
 const postPath = `/blog/${slug}`
 const heroImage = '/blog/How to Add Headers and Footers to PDF_ Complete Guide to Customizing PDF Documents.png'
+const heroImageUrl = new URL(heroImage, siteUrl).href
 const datePublished = '2026-02-22'
-const dateModified = '2026-02-22'
+const dateModified = '2026-12-02'
 
 const postUrl = (locale: AppLocale) => `${siteUrl}/${locale}${postPath}`
 
-// Per-locale content. `en` is copied verbatim from the legacy page so `/en/...` renders
-// unchanged; other locales are translations. Inline <strong>/<Link> markup stays in the
-// JSX below — only the text segments are keyed here.
+// Inline markup is rendered below. Locales share the same content keys.
 type Content = Record<string, string>
 
 const C: Record<AppLocale, Content> = {
@@ -106,26 +105,22 @@ const C: Record<AppLocale, Content> = {
     s3l7s: 'Flexible positioning:',
     s3l7t: ' Place headers and footers anywhere with precise control',
     s3p3: "The best part? You don't need to understand how PDF header footer processing works technically. The tool handles positioning, formatting, and content integration automatically. You just need to know how to use the interface—which is exactly what we'll cover next.",
-    s3p4a: 'Our ',
-    s3p4link: 'PDF header footer tool',
-    s3p4b: " is built with these principles in mind. It's designed to be fast, secure, and straightforward—everything you need without the complexity you don't.",
+    s3p4a: 'Use the EditoraPDF ',
+    s3p4link: 'page numbering tool',
+    s3p4b: ' to add running numbers at the top or bottom of your pages.',
 
-    s4h: 'Step-by-Step Guide: How to Add Headers and Footers Using Our Tool',
+    s4h: 'How to Add Headers and Footers Step by Step',
     s4p1: "Ready to add headers and footers to your PDF? Follow these steps to customize your document quickly and easily. We'll cover adding text, page numbers, dates, images, and custom formatting.",
 
-    s4st1h: 'Step 1: Access the PDF Header Footer Tool',
-    s4st1p1a: 'Navigate to our ',
-    s4st1p1link: 'PDF header footer page',
-    s4st1p1b: ". You'll see a clean interface with a file upload area and customization options. No account creation or login required—you can start adding headers and footers immediately.",
+    s4st1h: 'Step 1. Choose a PDF Header and Footer Tool',
+    s4st1p1: 'Choose a tool that supports the content and page ranges you need. The controls and file limits in the following steps vary by tool.',
 
     s4st2h: 'Step 2: Upload Your PDF File',
     s4st2p1: 'Click the upload area or drag and drop your PDF file directly onto the page. The tool supports:',
     s4st2l1: 'Drag and drop functionality for quick file upload',
     s4st2l2: 'Files up to 25 MB (for optimal performance)',
     s4st2l3: 'Any PDF file, regardless of page count',
-    s4st2l4a: 'Password-protected PDFs (you\'ll need to unlock them first using our ',
-    s4st2l4link: 'PDF editing tool',
-    s4st2l4b: ')',
+    s4st2l4: 'If your tool needs an unlocked PDF, remove the password protection before opening the file.',
     s4st2p2: "Once uploaded, you'll see a preview of your PDF showing the total page count. This helps you plan your header and footer customization.",
 
     s4st3h: 'Step 3: Choose Header or Footer (or Both)',
@@ -331,11 +326,11 @@ const C: Record<AppLocale, Content> = {
     s8l5: 'Maintain consistent styling across all pages',
     s8l6: 'Adjust margins to prevent content overlap',
     s8l7: "Keep backups of original files until you're satisfied with the results",
-    s8p4a: 'Ready to add headers and footers to your PDFs? Try our ',
-    s8p4link1: 'free PDF header footer tool',
-    s8p4b: ' and experience how simple customizing documents can be. And if you need to make other edits to your PDFs, check out our ',
-    s8p4link2: 'PDF editing tool',
-    s8p4c: ' for adding text, images, and annotations. For large files that need size reduction, our ',
+    s8p4a: 'To number your pages automatically, use the ',
+    s8p4link1: 'PDF page numbering tool',
+    s8p4b: '. Use the ',
+    s8p4link2: 'PDF editor',
+    s8p4c: ' to place text, logos, or dates manually on individual pages. For large files that need size reduction, our ',
     s8p4link3: 'PDF compression tool',
     s8p4d: ' can help reduce file sizes. And if you need to combine multiple PDFs, our ',
     s8p4link4: 'PDF merger tool',
@@ -354,9 +349,9 @@ const C: Record<AppLocale, Content> = {
 
     // Visible FAQ (12)
     fv1q: 'How do I add headers and footers to a PDF online for free?',
-    fv1aa: 'You can add headers and footers to PDF files online for free by using our ',
-    fv1alink: 'PDF header footer tool',
-    fv1ab: '. Simply upload your PDF file, customize your header and footer content (text, page numbers, dates, images, etc.), choose the position and styling, and apply them to your document. The tool processes files locally in your browser, ensuring privacy and security. No account creation, payment, or software installation required.',
+    fv1aa: 'Use the free ',
+    fv1alink: 'page numbering tool',
+    fv1ab: ' to add numbers automatically. To place text or logos, use the PDF editor and add them to each page you need.',
     fv2q: 'Is it safe to add headers and footers to PDFs online?',
     fv2a: 'Yes, when using a privacy-first PDF header footer tool that processes files locally in your browser, your documents never leave your device. All processing happens client-side using JavaScript, ensuring your sensitive documents remain secure and private. Unlike cloud-based tools that upload files to servers, client-side processing means your PDFs are processed entirely on your computer. Always look for tools that explicitly state they process files locally rather than uploading them.',
     fv3q: 'Can I add page numbers to PDF headers or footers?',
@@ -378,15 +373,13 @@ const C: Record<AppLocale, Content> = {
     fv10alink: 'PDF splitter tool',
     fv10ab: ' or using desktop software designed for heavy-duty processing.',
     fv11q: 'Can I add headers and footers to password-protected PDFs?',
-    fv11aa: "This depends on the tool. Most online PDF header footer tools cannot process password-protected PDFs because they can't access the content without the password. You'll need to remove password protection first using a ",
-    fv11alink: 'PDF editing tool',
-    fv11ab: ' or the software that created the protection, then add headers and footers to the unlocked files. Some desktop PDF software can handle password-protected files if you provide the password.',
+    fv11a: 'Support depends on the tool. If it requires an unlocked PDF, use the password to remove protection in the software that created it, then edit the unlocked copy.',
     fv12q: 'Can I add headers and footers on mobile devices?',
     fv12a: 'Yes, many online PDF header footer tools work on mobile browsers, though the experience may vary. Mobile devices have less processing power and memory than desktop computers, so very large files might be slower or fail. For best results on mobile, stick to smaller files (under 10 MB) and fewer total pages (under 50). The interface may also be optimized differently for touch screens, but core functionality should work.',
 
     // Schema FAQ (8)
     fq1q: 'How do I add headers and footers to a PDF online for free?',
-    fq1a: 'You can add headers and footers to PDF files online for free by using our PDF header footer tool. Simply upload your PDF file, customize your header and footer content (text, page numbers, dates, etc.), choose the position and styling, and apply them to your document. The tool processes files locally in your browser, ensuring privacy and security.',
+    fq1a: 'Use the free page numbering tool to add numbers automatically. To place text or logos, use the PDF editor and add them to each page you need.',
     fq2q: 'Is it safe to add headers and footers to PDFs online?',
     fq2a: 'Yes, when using a privacy-first PDF header footer tool that processes files locally in your browser, your documents never leave your device. All processing happens client-side, ensuring your sensitive documents remain secure and private. Unlike cloud-based tools that upload files to servers, client-side processing keeps everything on your machine where you control it.',
     fq3q: 'Can I add page numbers to PDF headers or footers?',
@@ -427,13 +420,13 @@ export function meta(locale: AppLocale): Metadata {
       description: c.ogDesc,
       url,
       siteName: 'EditoraPDF',
-      images: [{ url: `${siteUrl}/images/blog/add-headers-footers-pdf-hero.png`, width: 1200, height: 630, alt: c.ogAlt }],
+      images: [{ url: heroImageUrl, width: 1536, height: 1024, alt: c.ogAlt }],
     },
     twitter: {
       card: 'summary_large_image',
       title: c.twTitle,
       description: c.twDesc,
-      images: [`${siteUrl}/images/blog/add-headers-footers-pdf-hero.png`],
+      images: [heroImageUrl],
     },
     alternates: localeAlternates(locale, postPath),
   }
@@ -469,7 +462,7 @@ export function schemas(locale: AppLocale): Record<string, unknown>[] {
     '@id': `${url}#article`,
     headline: c.artHeadline,
     description: c.artDesc,
-    image: `${siteUrl}${heroImage}`,
+    image: heroImageUrl,
     inLanguage: locale,
     author: { '@type': 'Organization', name: 'EditoraPDF Team', url: siteUrl },
     publisher: {
@@ -626,7 +619,7 @@ export function Article({ locale }: { locale: AppLocale }) {
                 {c.s3p3}
               </p>
               <p className="text-surface-300 leading-relaxed">
-                {c.s3p4a}<Link href={L('/header-and-footer')} className="text-primary-400 hover:text-primary-300 underline">{c.s3p4link}</Link>{c.s3p4b}
+                {c.s3p4a}<Link href={L('/tools/page-numbers')} className="text-primary-400 hover:text-primary-300 underline">{c.s3p4link}</Link>{c.s3p4b}
               </p>
             </section>
 
@@ -639,7 +632,7 @@ export function Article({ locale }: { locale: AppLocale }) {
               <div className="mb-6">
                 <h3 className="text-2xl font-semibold text-white mb-3">{c.s4st1h}</h3>
                 <p className="text-surface-300 leading-relaxed mb-4">
-                  {c.s4st1p1a}<Link href={L('/header-and-footer')} className="text-primary-400 hover:text-primary-300 underline">{c.s4st1p1link}</Link>{c.s4st1p1b}
+                  {c.s4st1p1}
                 </p>
               </div>
 
@@ -652,7 +645,7 @@ export function Article({ locale }: { locale: AppLocale }) {
                   <li>{c.s4st2l1}</li>
                   <li>{c.s4st2l2}</li>
                   <li>{c.s4st2l3}</li>
-                  <li>{c.s4st2l4a}<Link href={L('/edit')} className="text-primary-400 hover:text-primary-300 underline">{c.s4st2l4link}</Link>{c.s4st2l4b}</li>
+                  <li>{c.s4st2l4}</li>
                 </ul>
                 <p className="text-surface-300 leading-relaxed">
                   {c.s4st2p2}
@@ -1028,7 +1021,7 @@ export function Article({ locale }: { locale: AppLocale }) {
                 <div>
                   <h3 className="text-xl font-semibold text-white mb-2">{c.fv1q}</h3>
                   <p className="text-surface-300 leading-relaxed">
-                    {c.fv1aa}<Link href={L('/header-and-footer')} className="text-primary-400 hover:text-primary-300 underline">{c.fv1alink}</Link>{c.fv1ab}
+                    {c.fv1aa}<Link href={L('/tools/page-numbers')} className="text-primary-400 hover:text-primary-300 underline">{c.fv1alink}</Link>{c.fv1ab}
                   </p>
                 </div>
 
@@ -1098,7 +1091,7 @@ export function Article({ locale }: { locale: AppLocale }) {
                 <div>
                   <h3 className="text-xl font-semibold text-white mb-2">{c.fv11q}</h3>
                   <p className="text-surface-300 leading-relaxed">
-                    {c.fv11aa}<Link href={L('/edit')} className="text-primary-400 hover:text-primary-300 underline">{c.fv11alink}</Link>{c.fv11ab}
+                    {c.fv11a}
                   </p>
                 </div>
 
@@ -1132,7 +1125,7 @@ export function Article({ locale }: { locale: AppLocale }) {
                 <li>{c.s8l7}</li>
               </ul>
               <p className="text-surface-300 leading-relaxed mb-4">
-                {c.s8p4a}<Link href={L('/header-and-footer')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link1}</Link>{c.s8p4b}<Link href={L('/edit')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link2}</Link>{c.s8p4c}<Link href={L('/tools/compress')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link3}</Link>{c.s8p4d}<Link href={L('/tools/merge')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link4}</Link>{c.s8p4e}
+                {c.s8p4a}<Link href={L('/tools/page-numbers')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link1}</Link>{c.s8p4b}<Link href={L('/edit')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link2}</Link>{c.s8p4c}<Link href={L('/tools/compress')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link3}</Link>{c.s8p4d}<Link href={L('/tools/merge')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link4}</Link>{c.s8p4e}
               </p>
               <p className="text-surface-300 leading-relaxed">
                 {c.s8p5}

@@ -299,8 +299,8 @@ export const toolFaqFr: Record<string, FAQItem[]> = {
     { question: "Mon document est-il téléversé quelque part ?", answer: "Non. La conversion s’exécute dans votre navigateur, le document reste donc sur votre appareil. L’outil est gratuit, sans compte ni filigrane." },
   ],
   "excel-to-pdf": [
-    { question: "Quels formats de tableur puis-je convertir ?", answer: "Téléversez un classeur .xlsx (Excel 2007 ou plus récent). Chaque feuille est mise en page sous forme de tableau sur des pages PDF afin de partager ou d’imprimer les données sans Excel." },
-    { question: "Que deviennent les classeurs à plusieurs feuilles ?", answer: "Chaque feuille est convertie dans l’ordre et commence sur une nouvelle page, avec le nom de la feuille en titre. Les tableaux larges sont répartis sur plusieurs pages pour qu’aucune colonne ne soit perdue." },
+    { question: "Quels formats de tableur puis-je convertir ?", answer: "Sélectionnez un classeur XLS ou XLSX. Le convertisseur présente ses feuilles visibles sous forme de tableaux dans un PDF." },
+    { question: "Que deviennent les classeurs à plusieurs feuilles ?", answer: "Les feuilles visibles contenant des données sont converties dans l’ordre du classeur. Chacune commence sur une nouvelle page et porte son nom en titre. Les tableaux larges sont répartis sur plusieurs pages pour inclure toutes les colonnes." },
     { question: "La conversion est-elle privée ?", answer: "Oui. Le classeur est traité localement dans votre navigateur et jamais téléversé, les données financières ou personnelles restent donc sur votre appareil. L’outil est gratuit et ne demande aucun compte." },
   ],
   "metadata": [

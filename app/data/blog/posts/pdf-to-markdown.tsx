@@ -11,7 +11,7 @@ const siteUrl = 'https://editorapdf.com'
 const slug = 'pdf-to-markdown'
 const postPath = `/blog/${slug}`
 const heroImage = '/blog/PDF to Markdown Converter_ Complete Guide to Transforming PDF Documents into Markdown Format.png'
-const ogImage = '/images/blog/pdf-to-markdown-hero.png'
+const heroImageUrl = new URL(heroImage, siteUrl).href
 const datePublished = '2026-02-22'
 const dateModified = '2026-02-22'
 
@@ -408,13 +408,13 @@ export function meta(locale: AppLocale): Metadata {
       description: c.ogDesc,
       url,
       siteName: 'EditoraPDF',
-      images: [{ url: `${siteUrl}${ogImage}`, width: 1200, height: 630, alt: c.ogImageAlt }],
+      images: [{ url: heroImageUrl, width: 1536, height: 1024, alt: c.ogImageAlt }],
     },
     twitter: {
       card: 'summary_large_image',
       title: c.twTitle,
       description: c.twDesc,
-      images: [`${siteUrl}${ogImage}`],
+      images: [heroImageUrl],
     },
     alternates: localeAlternates(locale, postPath),
   }
@@ -450,7 +450,7 @@ export function schemas(locale: AppLocale): Record<string, unknown>[] {
     '@id': `${url}#article`,
     headline: c.artHeadline,
     description: c.artDesc,
-    image: `${siteUrl}${heroImage}`,
+    image: heroImageUrl,
     inLanguage: locale,
     author: { '@type': 'Organization', name: 'EditoraPDF Team', url: siteUrl },
     publisher: {
@@ -1104,7 +1104,7 @@ export function Article({ locale }: { locale: AppLocale }) {
                 </p>
               </Link>
               <Link
-                href={L('/blog/how-to-convert-pdf-to-html-online')}
+                href={L('/blog/pdf-to-html')}
                 className="group p-4 rounded-lg border border-surface-700/50 hover:border-primary-500/50 transition-all"
               >
                 <h4 className="text-lg font-semibold text-white mb-2 group-hover:text-primary-400 transition-colors">

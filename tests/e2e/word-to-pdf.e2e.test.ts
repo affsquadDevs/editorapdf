@@ -56,15 +56,14 @@ describe('word-to-pdf tool page', () => {
     expect(items[items.length - 1].some((i) => i.str.includes('marker150end'))).toBe(true);
   });
 
-  it('legacy .doc (OLE2) upload ends in a readable error, not a spinner or crash', async () => {
+  it('rejects a legacy .doc at file selection with a readable error', async () => {
     const { session: s } = await openTool(browser, 'word-to-pdf');
     const ole = new Uint8Array(2048);
     ole.set([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
     await s.upload([{ name: 'legacy.doc', mimeType: 'application/msword', bytes: ole }]);
-    await s.run();
     const result = await s.waitForResult();
     expect(result.status).toBe('error');
-    expect(outcome(result)).toMatch(/Old DOC format/);
+    expect(outcome(result)).toMatch(/Please choose a DOCX file/);
     expect(realErrors(s)).toEqual([]);
     await s.close();
   });

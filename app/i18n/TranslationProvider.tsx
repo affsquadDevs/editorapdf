@@ -1,9 +1,9 @@
 'use client';
 
-import React, { createContext, useContext, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, useMemo } from 'react';
 import type { AppLocale } from '../../i18n/config';
-import { normalizeLocale, supportedLocales } from '../../i18n/config';
-import { getMessages } from './messages';
+import { defaultLocale } from '../../i18n/config';
+import englishMessages from '../../i18n/locales/en.json';
 
 type Messages = Record<string, string>;
 
@@ -13,7 +13,12 @@ type TranslationContextValue = {
 	t: (key: string) => string;
 };
 
-const TranslationContext = createContext<TranslationContextValue | null>(null);
+const defaultMessages: Messages = englishMessages;
+const TranslationContext = createContext<TranslationContextValue>({
+	locale: defaultLocale,
+	messages: defaultMessages,
+	t: (key: string) => defaultMessages[key] ?? key,
+});
 
 export function TranslationProvider({
 	locale,
@@ -24,6 +29,13 @@ export function TranslationProvider({
 	messages: Messages;
 	children: React.ReactNode;
 }) {
+	useEffect(() => {
+		document.documentElement.lang = locale;
+		return () => {
+			document.documentElement.lang = defaultLocale;
+		};
+	}, [locale]);
+
 	const value = useMemo<TranslationContextValue>(() => {
 		return {
 			locale,
@@ -36,24 +48,6 @@ export function TranslationProvider({
 }
 
 export function useAppTranslations() {
-	const ctx = useContext(TranslationContext);
-	if (!ctx) {
-		// When provider isn't mounted (e.g., during transient states),
-		// infer locale from the URL to avoid hydration mismatches.
-		let inferred: AppLocale = 'en';
-		if (typeof window !== 'undefined') {
-			const segs = window.location.pathname.split('/').filter(Boolean);
-			const first = segs[0];
-			const n = normalizeLocale(first);
-			if (first && supportedLocales.includes(n) && n === first) inferred = n;
-		}
-		const messages = getMessages(inferred);
-		return {
-			locale: inferred,
-			messages,
-			t: (key: string) => messages[key] ?? key,
-		};
-	}
-	return ctx;
+	return useContext(TranslationContext);
 }
 

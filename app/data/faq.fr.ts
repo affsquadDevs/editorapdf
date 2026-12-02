@@ -4,7 +4,6 @@ export const faqDataFr: FAQItem[] = [
   {
     question: 'Comment modifier un PDF en ligne gratuitement ?',
     answer: 'Visitez EditoraPDF, cliquez sur « Modifier le PDF » ou glissez-déposez votre fichier PDF dans le navigateur. Aucune installation ni inscription requise. Commencez immédiatement à modifier le texte, ajouter des images, annoter et adapter votre document PDF, entièrement gratuit.',
-    keywords: ['modifier pdf en ligne gratuitement', 'comment modifier un pdf', 'éditeur pdf gratuit'],
   },
   {
     question: 'Faut-il installer un logiciel pour modifier des fichiers PDF ?',
@@ -16,7 +15,7 @@ export const faqDataFr: FAQItem[] = [
   },
   {
     question: 'Mon fichier PDF est-il en sécurité ? Où est-il stocké ?',
-    answer: 'Vos fichiers PDF sont 100% sûrs et privés. Toute modification se fait localement dans votre navigateur — vos fichiers ne quittent jamais votre appareil et ne sont jamais téléchargés sur nos serveurs. Une fois le navigateur fermé, toutes les données sont automatiquement effacées.',
+    answer: 'Les PDF sont modifiés localement dans votre navigateur. L’éditeur peut conserver une copie de récupération dans le navigateur, sur cet appareil. Vos PDF ne sont jamais envoyés à nos serveurs.',
   },
   {
     question: 'Que puis-je faire avec cet éditeur PDF ?',
@@ -40,7 +39,7 @@ export const faqDataFr: FAQItem[] = [
   },
   {
     question: 'Puis-je modifier des documents PDF scannés ?',
-    answer: 'Vous pouvez ajouter des annotations, tampons, images et formes aux PDF scannés. Cependant, la modification du texte réel des documents scannés nécessite l\'OCR (reconnaissance optique de caractères), qui n\'est pas encore pris en charge. Vous pouvez ajouter de nouvelles superpositions de texte par-dessus le contenu scanné.',
+    answer: 'Vous pouvez ajouter des annotations, des tampons, des images, des formes ou du texte superposé à un PDF scanné. Utilisez l’outil OCR pour reconnaître le texte des pages scannées.',
   },
   {
     question: 'Comment enregistrer mon PDF modifié ?',
@@ -64,7 +63,7 @@ export const faqDataFr: FAQItem[] = [
   },
   {
     question: 'Quel est l\'éditeur PDF le plus privé ?',
-    answer: 'EditoraPDF est l\'un des éditeurs PDF les plus privés disponibles. Tout le traitement se fait localement dans votre navigateur — aucun téléchargement vers un serveur, aucun stockage de données, aucun suivi. Vos PDF ne quittent jamais votre appareil. Le code open source vous permet de vérifier les affirmations de confidentialité vous-même.',
+    answer: 'EditoraPDF traite les PDF dans votre navigateur sans les envoyer à un serveur. Vous pouvez consulter le code source ouvert sur GitHub pour voir comment cela fonctionne.',
   },
   {
     question: 'Existe-t-il une alternative open source à Adobe Acrobat ?',

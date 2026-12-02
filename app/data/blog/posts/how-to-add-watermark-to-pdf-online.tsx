@@ -11,6 +11,7 @@ const siteUrl = 'https://editorapdf.com'
 const slug = 'how-to-add-watermark-to-pdf-online'
 const postPath = `/blog/${slug}`
 const heroImage = '/blog/How to Add Watermark to PDF Online_ Complete Guide to Watermarking PDF Documents.png'
+const heroImageUrl = new URL(heroImage, siteUrl).href
 const datePublished = '2026-02-23'
 const dateModified = '2026-02-23'
 
@@ -470,9 +471,9 @@ export function meta(locale: AppLocale): Metadata {
       siteName: 'EditoraPDF',
       images: [
         {
-          url: `${siteUrl}/images/blog/add-watermark-pdf-hero.png`,
-          width: 1200,
-          height: 630,
+          url: heroImageUrl,
+          width: 1536,
+          height: 1024,
           alt: c.ogImageAlt,
         },
       ],
@@ -481,7 +482,7 @@ export function meta(locale: AppLocale): Metadata {
       card: 'summary_large_image',
       title: c.twTitle,
       description: c.twDesc,
-      images: [`${siteUrl}/images/blog/add-watermark-pdf-hero.png`],
+      images: [heroImageUrl],
     },
     alternates: localeAlternates(locale, postPath),
   }
@@ -517,7 +518,7 @@ export function schemas(locale: AppLocale): Record<string, unknown>[] {
     '@id': `${url}#article`,
     headline: c.artHeadline,
     description: c.artDesc,
-    image: `${siteUrl}${heroImage}`,
+    image: heroImageUrl,
     inLanguage: locale,
     author: { '@type': 'Organization', name: 'EditoraPDF Team', url: siteUrl },
     publisher: {

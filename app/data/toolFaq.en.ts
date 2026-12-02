@@ -299,8 +299,8 @@ export const toolFaqEn: Record<string, FAQItem[]> = {
     { question: "Is my document uploaded anywhere?", answer: "No. The conversion runs in your browser, so the document stays on your device. The tool is free, with no account or watermark." },
   ],
   "excel-to-pdf": [
-    { question: "Which spreadsheet formats can I convert?", answer: "Upload an .xlsx workbook (Excel 2007 or later). Every sheet is laid out as a table on PDF pages so the data can be shared or printed without Excel." },
-    { question: "What happens to workbooks with several sheets?", answer: "Each sheet is converted in order and starts on a new page, with the sheet name as a heading. Wide tables are split across pages so no columns are lost." },
+    { question: "Which spreadsheet formats can I convert?", answer: "Choose an XLS or XLSX workbook. The converter lays out its visible sheets as tables in a PDF." },
+    { question: "What happens to workbooks with several sheets?", answer: "Visible sheets with data keep their workbook order. Each starts on a new page under its sheet name. Wide tables continue across multiple pages so every column is included." },
     { question: "Is the conversion private?", answer: "Yes. The workbook is processed locally in your browser and never uploaded, so financial or personal data stays on your device. The tool is free and needs no account." },
   ],
   "metadata": [

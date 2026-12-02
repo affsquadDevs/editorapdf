@@ -299,8 +299,8 @@ export const toolFaqDe: Record<string, FAQItem[]> = {
     { question: "Wird mein Dokument irgendwohin hochgeladen?", answer: "Nein. Die Umwandlung läuft in Ihrem Browser, das Dokument bleibt also auf Ihrem Gerät. Das Werkzeug ist kostenlos, ohne Konto und ohne Wasserzeichen." },
   ],
   "excel-to-pdf": [
-    { question: "Welche Tabellenformate kann ich umwandeln?", answer: "Laden Sie eine .xlsx-Arbeitsmappe (Excel 2007 oder neuer) hoch. Jedes Blatt wird als Tabelle auf PDF-Seiten gesetzt, damit die Daten ohne Excel geteilt oder gedruckt werden können." },
-    { question: "Was passiert mit Arbeitsmappen mit mehreren Blättern?", answer: "Jedes Blatt wird der Reihe nach umgewandelt und beginnt mit dem Blattnamen als Überschrift auf einer neuen Seite. Breite Tabellen werden auf mehrere Seiten verteilt, sodass keine Spalte verloren geht." },
+    { question: "Welche Tabellenformate kann ich umwandeln?", answer: "Wählen Sie eine Arbeitsmappe im XLS- oder XLSX-Format. Die sichtbaren Tabellenblätter werden als Tabellen in eine PDF-Datei übernommen." },
+    { question: "Was passiert mit Arbeitsmappen mit mehreren Blättern?", answer: "Sichtbare Tabellenblätter mit Daten behalten ihre Reihenfolge. Jedes beginnt auf einer neuen Seite mit dem Blattnamen als Überschrift. Breite Tabellen werden auf mehrere Seiten verteilt, damit alle Spalten enthalten sind." },
     { question: "Ist die Umwandlung privat?", answer: "Ja. Die Arbeitsmappe wird lokal in Ihrem Browser verarbeitet und nie hochgeladen, Finanz- oder persönliche Daten bleiben also auf Ihrem Gerät. Das Werkzeug ist kostenlos und erfordert kein Konto." },
   ],
   "metadata": [

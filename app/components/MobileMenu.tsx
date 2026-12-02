@@ -94,14 +94,8 @@ export default function MobileMenu() {
 
       {/* Sidebar Menu - Right side, full height, highest z-index */}
       <aside
-        className={`
-          fixed top-0 right-0 h-screen w-64 max-w-[85vw] 
-          bg-surface-900 border-l border-surface-700/50
-          z-[9999] md:hidden
-          transform transition-transform duration-300 ease-in-out
-          ${isOpen ? 'translate-x-0' : 'translate-x-full'}
-          shadow-2xl
-        `}
+        hidden={!isOpen}
+        className="fixed top-0 right-0 z-[9999] h-screen w-64 max-w-[85vw] border-l border-surface-700/50 bg-surface-900 shadow-2xl motion-safe:animate-fade-in md:hidden"
         role="navigation"
         aria-label={tr('mobileMenu.navigation', 'Mobile navigation')}
       >

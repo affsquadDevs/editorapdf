@@ -71,7 +71,7 @@ export function pdfjsAssetParams(): Pick<DocumentInitParameters, 'cMapUrl' | 'cM
   return { cMapUrl: `${pkg}cmaps/`, cMapPacked: true, standardFontDataUrl: `${pkg}standard_fonts/` }
 }
 
-export interface OpenPdfjsOptions extends Omit<DocumentInitParameters, 'data' | 'url'> {
+export interface OpenPdfjsOptions extends Omit<DocumentInitParameters, 'data' | 'url' | 'isEvalSupported'> {
   /**
    * pdf.js transfers the data buffer to the worker, which DETACHES it (the caller's bytes become
    * unusable, e.g. for a later pdf-lib load of the same file). By default the bytes are copied;
@@ -115,7 +115,8 @@ export async function openPdfjsDocument(
     throw new PdfToolError('PDF_ENGINE_UNAVAILABLE', undefined, { cause: err })
   }
   try {
-    const task = pdfjs.getDocument({ ...pdfjsAssetParams(), ...params, data: bytes })
+    // Keep PDF.js font rendering off the dynamic evaluation path (CVE-2024-4367).
+    const task = pdfjs.getDocument({ ...pdfjsAssetParams(), ...params, data: bytes, isEvalSupported: false })
     return await task.promise
   } catch (err) {
     throw new PdfToolError(classifyPdfError(err) ?? 'PDF_CORRUPT', undefined, { cause: err })

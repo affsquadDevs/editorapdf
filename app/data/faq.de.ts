@@ -4,7 +4,6 @@ export const faqDataDe: FAQItem[] = [
   {
     question: 'Wie kann ich eine PDF-Datei kostenlos online bearbeiten?',
     answer: 'Besuchen Sie EditoraPDF, klicken Sie auf „PDF bearbeiten" oder ziehen Sie Ihre PDF-Datei in den Browser. Keine Installation oder Registrierung erforderlich. Beginnen Sie sofort mit der Bearbeitung von Text, dem Hinzufügen von Bildern, Anmerkungen und der Anpassung Ihres PDF-Dokuments — vollständig kostenlos.',
-    keywords: ['pdf online kostenlos bearbeiten', 'pdf bearbeiten', 'kostenloser pdf editor'],
   },
   {
     question: 'Muss ich Software installieren, um PDF-Dateien zu bearbeiten?',
@@ -16,7 +15,7 @@ export const faqDataDe: FAQItem[] = [
   },
   {
     question: 'Ist meine PDF-Datei sicher? Wo wird sie gespeichert?',
-    answer: 'Ihre PDF-Dateien sind zu 100% sicher und privat. Alle Bearbeitungen erfolgen lokal in Ihrem Browser — Ihre Dateien verlassen niemals Ihr Gerät und werden nie auf unsere Server hochgeladen. Sobald Sie den Browser schließen, werden alle Daten automatisch gelöscht.',
+    answer: 'PDFs werden lokal in Ihrem Browser bearbeitet. Der Editor kann eine Wiederherstellungskopie im Browser auf diesem Gerät speichern. Ihre PDFs werden nie an unsere Server gesendet.',
   },
   {
     question: 'Was kann ich mit diesem PDF-Editor tun?',
@@ -40,7 +39,7 @@ export const faqDataDe: FAQItem[] = [
   },
   {
     question: 'Kann ich gescannte PDF-Dokumente bearbeiten?',
-    answer: 'Sie können Anmerkungen, Stempel, Bilder und Formen zu gescannten PDFs hinzufügen. Das Bearbeiten des eigentlichen Textes in gescannten Dokumenten erfordert jedoch OCR (optische Zeichenerkennung), die derzeit nicht unterstützt wird. Sie können neue Textüberlagerungen auf gescannten Inhalten hinzufügen.',
+    answer: 'Sie können gescannte PDFs mit Anmerkungen, Stempeln, Bildern, Formen oder Textüberlagerungen ergänzen. Das OCR-Tool erkennt Text auf gescannten Seiten.',
   },
   {
     question: 'Wie speichere ich mein bearbeitetes PDF?',
@@ -64,7 +63,7 @@ export const faqDataDe: FAQItem[] = [
   },
   {
     question: 'Welcher PDF-Editor ist am privatsten?',
-    answer: 'EditoraPDF ist einer der privatesten PDF-Editoren. Die gesamte Verarbeitung erfolgt lokal in Ihrem Browser — keine Server-Uploads, keine Datenspeicherung, kein Tracking. Ihre PDFs verlassen niemals Ihr Gerät. Der Open-Source-Code ermöglicht es Ihnen, die Datenschutzversprechen selbst zu überprüfen.',
+    answer: 'EditoraPDF verarbeitet PDFs in Ihrem Browser, ohne sie an einen Server zu senden. Auf GitHub können Sie im offenen Quellcode nachlesen, wie das funktioniert.',
   },
   {
     question: 'Gibt es eine Open-Source-Alternative zu Adobe Acrobat?',

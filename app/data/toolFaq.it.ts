@@ -299,8 +299,8 @@ export const toolFaqIt: Record<string, FAQItem[]> = {
     { question: "Il mio documento viene caricato da qualche parte?", answer: "No. La conversione avviene nel browser, quindi il documento resta sul tuo dispositivo. Lo strumento è gratuito, senza account né filigrana." },
   ],
   "excel-to-pdf": [
-    { question: "Quali formati di foglio di calcolo posso convertire?", answer: "Carica una cartella di lavoro .xlsx (Excel 2007 o successivo). Ogni foglio viene impaginato come tabella su pagine PDF, così i dati si possono condividere o stampare senza Excel." },
-    { question: "Cosa succede con le cartelle di lavoro con più fogli?", answer: "Ogni foglio viene convertito in ordine e inizia su una nuova pagina, con il nome del foglio come intestazione. Le tabelle larghe vengono suddivise su più pagine in modo da non perdere alcuna colonna." },
+    { question: "Quali formati di foglio di calcolo posso convertire?", answer: "Seleziona una cartella di lavoro XLS o XLSX. Il convertitore dispone i fogli visibili in tabelle all’interno di un PDF." },
+    { question: "Cosa succede con le cartelle di lavoro con più fogli?", answer: "I fogli visibili che contengono dati mantengono l’ordine della cartella di lavoro. Ciascuno inizia su una nuova pagina con il nome del foglio come intestazione. Le tabelle larghe vengono suddivise su più pagine per includere tutte le colonne." },
     { question: "La conversione è privata?", answer: "Sì. La cartella di lavoro viene elaborata localmente nel browser e mai caricata, quindi i dati finanziari o personali restano sul tuo dispositivo. Lo strumento è gratuito e non richiede account." },
   ],
   "metadata": [

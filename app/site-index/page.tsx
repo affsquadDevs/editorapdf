@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import Script from 'next/script';
 import Header from '../components/Header';
 import {
   Map as MapIcon, GripVertical, Lock, ArrowDownUp, PenLine, Image as ImageIcon,
@@ -8,10 +7,10 @@ import {
 } from 'lucide-react';
 import { toolsMeta } from '../data/toolsMeta';
 import { BLOG_POSTS } from '../data/searchIndex';
+import { defaultLocale } from '../../i18n/config';
 
 const siteUrl = 'https://editorapdf.com';
 const pageUrl = `${siteUrl}/site-index`;
-const defaultLocale = 'en';
 
 export const metadata: Metadata = {
   title: 'Site Index — All Pages, Tools and Articles',
@@ -69,6 +68,7 @@ const TOOL_CATEGORIES: ToolCategoryRow[] = [
     toolIds: [
       'pdf-to-images', 'images-to-pdf', 'pdf-to-word', 'pdf-to-excel',
       'pdf-to-text', 'pdf-to-csv', 'pdf-to-html', 'pdf-to-markdown',
+      'pdf-to-pptx', 'html-to-pdf', 'word-to-pdf', 'excel-to-pdf', 'ocr',
     ],
   },
   {
@@ -78,7 +78,7 @@ const TOOL_CATEGORIES: ToolCategoryRow[] = [
     icon: <PenLine size={18} strokeWidth={1.75} />,
     toolIds: [
       'compress', 'add-watermark', 'page-numbers', 'crop', 'resize',
-      'grayscale', 'invert-colors', 'flatten', 'remove-annotations',
+      'grayscale', 'invert-colors', 'flatten', 'remove-annotations', 'metadata',
     ],
   },
   {
@@ -119,10 +119,8 @@ const breadcrumbSchema = {
 export default function SiteIndexPage() {
   return (
     <>
-      <Script
-        id="site-index-breadcrumbs"
+      <script
         type="application/ld+json"
-        strategy="afterInteractive"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
       />
 
@@ -232,7 +230,7 @@ export default function SiteIndexPage() {
                     Blog & guides ({BLOG_POSTS.length})
                   </h2>
                 </div>
-                <Link href="/blog" className="text-xs text-primary-400 hover:text-primary-300 transition-colors">
+                <Link href={`/${defaultLocale}/blog`} className="text-xs text-primary-400 hover:text-primary-300 transition-colors">
                   Visit the blog →
                 </Link>
               </div>
@@ -241,7 +239,7 @@ export default function SiteIndexPage() {
                 {BLOG_POSTS.map((post) => (
                   <li key={post.slug}>
                     <Link
-                      href={`/blog/${post.slug}`}
+                      href={`/${defaultLocale}/blog/${post.slug}`}
                       className="block group p-3 rounded-lg bg-surface-800/30 border border-surface-700/40 hover:border-primary-500/40 hover:bg-surface-800/60 transition-all"
                     >
                       <p className="text-sm font-medium text-surface-200 group-hover:text-white line-clamp-1">

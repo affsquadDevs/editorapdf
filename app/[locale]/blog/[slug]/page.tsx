@@ -4,9 +4,7 @@ import { supportedLocales, normalizeLocale } from '../../../../i18n/config'
 import { MIGRATED_BLOG_SLUGS } from '../../../data/blog/migrated'
 import { getBlogPost } from '../../../data/blog/registry'
 
-// Only the migrated (translated) slugs are statically generated here; every other
-// `/<locale>/blog/<slug>` is rewritten to the legacy English page by middleware before it
-// reaches this route. dynamicParams=false → anything else 404s rather than rendering blank.
+// Every published post has a localized static entry. Unknown slugs return 404.
 export const dynamicParams = false
 
 export function generateStaticParams() {

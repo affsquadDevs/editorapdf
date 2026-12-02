@@ -16,12 +16,14 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { NextRequest } from 'next/server';
 import { toolsMeta } from '@/app/data/toolsMeta';
 import { getToolFaq } from '@/app/data/toolFaq';
 import { getRelatedPosts } from '@/app/data/toolBlogMap';
 import { BLOG_POSTS } from '@/app/data/searchIndex';
 import sitemap from '@/app/sitemap';
 import { supportedLocales } from '@/i18n/config';
+import { middleware } from '@/middleware';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -189,13 +191,15 @@ describe('i18n keys', () => {
 });
 
 describe('links to tools from other content', () => {
-  // Renamed ids that next.config.js redirects permanently (old links live on in indexed posts).
+  // Renamed IDs still appear in some legacy links.
   const REDIRECTED_IDS: Record<string, string> = { 'edit-metadata': 'metadata' };
 
   it('every hard-coded /tools/<id> link in app/ points at a tool that exists (or at a redirected legacy id)', () => {
-    const cfg = read('next.config.js');
     for (const [legacy, target] of Object.entries(REDIRECTED_IDS)) {
-      expect(cfg, `redirect for /tools/${legacy}`).toContain(`source: '/tools/${legacy}', destination: '/tools/${target}'`);
+      const request = new NextRequest(`https://editorapdf.com/en/tools/${legacy}`);
+      const response = middleware(request);
+      expect(response?.status).toBe(308);
+      expect(response?.headers.get('location')).toBe(`https://editorapdf.com/en/tools/${target}`);
       expect(ids, `redirect target /tools/${target}`).toContain(target);
     }
     const offenders: string[] = [];

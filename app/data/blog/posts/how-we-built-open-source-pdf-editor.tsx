@@ -819,13 +819,13 @@ actualY = normalizedY * pageHeight * zoom`}
                   <p className="text-sm text-surface-400">{c.giContribP}</p>
                 </a>
 
-                <a
-                  href="https://editorapdf.com/edit"
+                <Link
+                  href={L('/edit')}
                   className="block p-6 bg-surface-800/50 border border-surface-700 hover:border-warning-500/50 rounded-lg transition-colors group"
                 >
                   <h4 className="text-lg font-semibold text-white mb-2 group-hover:text-warning-300">{c.giTryH}</h4>
                   <p className="text-sm text-surface-400">{c.giTryP}</p>
-                </a>
+                </Link>
               </div>
             </section>
 

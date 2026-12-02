@@ -180,7 +180,7 @@ const toolInfo: Record<string, {
     relatedTools: ['pdf-to-images', 'pdf-to-word', 'images-to-pdf'],
   },
   'html-to-pdf': {
-    description: 'HTML to PDF turns an HTML file saved on your device into a PDF document that can be shared, archived or printed without a browser. Headings, paragraphs, lists and tables are laid out on standard pages with readable margins. Because the tool works offline in your browser it cannot fetch other websites: save the page as an HTML file first, then upload it. The file never leaves your device, and the converter is free to use with no account and no watermark.',
+    description: 'HTML to PDF turns a saved .html or .htm file into a PDF you can share, archive or print. Headings, paragraphs, lists and tables are laid out on A4 pages. To convert a web page, save it as an HTML file in your browser and choose the saved file. The file stays on your device, and the converter is free to use with no account or watermark.',
     relatedTools: ['pdf-to-html', 'word-to-pdf', 'compress'],
   },
   'word-to-pdf': {
@@ -188,7 +188,7 @@ const toolInfo: Record<string, {
     relatedTools: ['pdf-to-word', 'excel-to-pdf', 'compress'],
   },
   'excel-to-pdf': {
-    description: 'Excel to PDF converts XLSX workbooks into PDF documents so spreadsheets can be shared or printed without Excel. Every sheet is laid out as a table and starts on its own page with the sheet name as a heading; wide tables are split across pages so no column is lost. The workbook is processed locally in your browser, which keeps financial data, price lists and personal records private. Free to use, no account required, and the download is ready in seconds.',
+    description: 'Excel to PDF converts XLS and XLSX workbooks into PDF files for sharing or printing. Each visible sheet with data starts on a new page under its sheet name, and wide tables are split across pages to keep every column. The workbook stays on your device. The converter is free to use and requires no account.',
     relatedTools: ['pdf-to-excel', 'word-to-pdf', 'pdf-to-csv'],
   },
   'ocr': {

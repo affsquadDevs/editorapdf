@@ -1,122 +1,49 @@
-import { MetadataRoute } from 'next'
+import type { MetadataRoute } from 'next'
+import { defaultLocale, supportedLocales } from '../i18n/config'
 import { MIGRATED_BLOG_SLUGS } from './data/blog/migrated'
+import { getBlogPost } from './data/blog/registry'
 import { toolsMeta } from './data/toolsMeta'
+import { localeAlternates, siteUrl } from './lib/seo'
 
-const baseUrl = 'https://editorapdf.com'
-const defaultLocale = 'en'
-const locales = ['en', 'fr', 'de', 'es', 'it', 'uk']
+const mainPaths = [
+  '',
+  '/tools',
+  '/how-it-works',
+  '/about',
+  '/faq',
+  '/contact',
+  '/blog',
+  '/privacy-policy',
+  '/terms',
+  '/your-files-stay-private',
+]
 
-const migratedBlogSet = new Set<string>(MIGRATED_BLOG_SLUGS)
-
-// Build hreflang alternates (xhtml:link) for a locale-varying path. x-default points
-// at the default-locale URL (which resolves 200, never a redirect).
-const altLanguages = (path: string): Record<string, string> => ({
-  'x-default': `${baseUrl}/${defaultLocale}${path}`,
-  ...Object.fromEntries(locales.map((locale) => [locale, `${baseUrl}/${locale}${path}`])),
-})
-
-// Derived from toolsMeta (the list behind generateStaticParams), so the sitemap can never
-// advertise a tool page that answers 404 or miss one that exists.
-const tools = Object.keys(toolsMeta)
-
-// Blog posts. Derived from MIGRATED_BLOG_SLUGS so the sitemap can never drift behind the
-// posts again — every post that has a locale-aware route is included automatically. (All
-// posts are migrated now, so each gets per-locale URLs + hreflang in blogUrls below.)
-const blogPosts: readonly string[] = MIGRATED_BLOG_SLUGS
+function localizedEntries(path: string, lastModified?: string): MetadataRoute.Sitemap {
+  return supportedLocales.map((locale) => {
+    const { canonical, languages } = localeAlternates(locale, path)
+    return {
+      url: canonical,
+      alternates: { languages },
+      ...(lastModified ? { lastModified } : {}),
+    }
+  })
+}
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const now = new Date()
+  const blogEntries = MIGRATED_BLOG_SLUGS.flatMap((slug) => {
+    const post = getBlogPost(slug)
+    if (!post) return []
 
-  // ── Locale-prefixed main pages (fully translated → per-locale + hreflang) ───
-  // The blog index and all 35 posts are now fully localized, so /blog gets per-locale
-  // + reciprocal hreflang here (its per-locale entries live in blogUrls below).
-  const localizedMainPages = [
-    { path: '',               priority: 0.95, freq: 'weekly'  as const },
-    // NOTE: /edit is intentionally NOT here — the editor is an interactive app shell with
-    // no indexable content (soft 404 in GSC) and is noindex'd in app/[locale]/edit/page.tsx.
-    { path: '/tools',         priority: 0.9,  freq: 'weekly'  as const },
-    { path: '/how-it-works',  priority: 0.8,  freq: 'monthly' as const },
-    { path: '/about',         priority: 0.75, freq: 'monthly' as const },
-    { path: '/faq',           priority: 0.75, freq: 'monthly' as const },
-    { path: '/contact',       priority: 0.65, freq: 'monthly' as const },
-    { path: '/blog',                    priority: 0.75, freq: 'weekly'  as const },
-    { path: '/privacy-policy',          priority: 0.45, freq: 'monthly' as const },
-    { path: '/terms',                   priority: 0.45, freq: 'monthly' as const },
-    { path: '/your-files-stay-private', priority: 0.80, freq: 'monthly' as const },
-  ]
-
-  // English-only pages: English content, canonical to /en. (None remain — kept for
-  // structure; the blog index moved to the localized list above.)
-  const englishOnlyMainPages: { path: string; priority: number; freq: 'weekly' | 'monthly' }[] = []
-
-  const localizedPages: MetadataRoute.Sitemap = locales.flatMap((locale) =>
-    localizedMainPages.map(({ path, priority, freq }) => ({
-      url: `${baseUrl}/${locale}${path}`,
-      lastModified: now,
-      changeFrequency: freq,
-      priority,
-      alternates: { languages: altLanguages(path) },
-    }))
-  )
-
-  // ── Locale-prefixed tool pages ──────────────────────────────────────────────
-  const localizedToolUrls: MetadataRoute.Sitemap = locales.flatMap((locale) =>
-    tools.map((toolId) => ({
-      url: `${baseUrl}/${locale}/tools/${toolId}`,
-      lastModified: now,
-      changeFrequency: 'weekly' as const,
-      priority: 0.8,
-      alternates: { languages: altLanguages(`/tools/${toolId}`) },
-    }))
-  )
-
-  // English-only main pages: single /en URL, no hreflang (matches their /en canonical).
-  const englishOnlyUrls: MetadataRoute.Sitemap = englishOnlyMainPages.map(({ path, priority, freq }) => ({
-    url: `${baseUrl}/${defaultLocale}${path}`,
-    lastModified: now,
-    changeFrequency: freq,
-    priority,
-  }))
-
-  // ── Blog posts ──────────────────────────────────────────────────────────────
-  // Migrated posts are fully translated (per-locale route + self canonical), so they get
-  // one URL per locale with reciprocal hreflang. Not-yet-migrated posts are still
-  // English-only (every /<locale>/blog/<slug> canonicalizes to /en), so they get a single
-  // /en entry with no hreflang to match that canonical.
-  const blogUrls: MetadataRoute.Sitemap = blogPosts.flatMap((slug) => {
-    const path = `/blog/${slug}`
-    if (migratedBlogSet.has(slug)) {
-      return locales.map((locale) => ({
-        url: `${baseUrl}/${locale}${path}`,
-        lastModified: now,
-        changeFrequency: 'monthly' as const,
-        priority: 0.7,
-        alternates: { languages: altLanguages(path) },
-      }))
-    }
-    return [{
-      url: `${baseUrl}/${defaultLocale}${path}`,
-      lastModified: now,
-      changeFrequency: 'monthly' as const,
-      priority: 0.7,
-    }]
+    const article = post.schemas(defaultLocale).find((schema) => typeof schema.dateModified === 'string')
+    const lastModified = article?.dateModified
+    return localizedEntries(`/blog/${slug}`, typeof lastModified === 'string' ? lastModified : undefined)
   })
 
-  // ── Single canonical pages (no locale variants) ────────────────────────────
-  const canonicalPages: MetadataRoute.Sitemap = [
-    {
-      url: `${baseUrl}/site-index`,
-      lastModified: now,
-      changeFrequency: 'weekly' as const,
-      priority: 0.6,
-    },
-  ]
-
+  // The noindex editor (/edit) is intentionally excluded.
   return [
-    ...localizedPages,
-    ...localizedToolUrls,
-    ...englishOnlyUrls,
-    ...blogUrls,
-    ...canonicalPages,
+    ...mainPaths.flatMap((path) => localizedEntries(path)),
+    ...Object.keys(toolsMeta).flatMap((toolId) => localizedEntries(`/tools/${toolId}`)),
+    ...blogEntries,
+    { url: `${siteUrl}/site-index` },
   ]
 }

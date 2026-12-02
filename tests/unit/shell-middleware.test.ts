@@ -87,6 +87,12 @@ describe('locale-prefixed tool URLs', () => {
     const r = run('/pt/tools/merge');
     expect(r.location).toBeNull();
   });
+
+  it('permanently redirects a published guide alias in the same locale and keeps its query', () => {
+    const r = run('/fr/reverse-page-order?utm_source=guide', { 'accept-language': 'en' });
+    expect(r.status).toBe(308);
+    expect(r.location).toBe(`${ORIGIN}/fr/tools/reverse-order?utm_source=guide`);
+  });
 });
 
 describe('i18n/config.detectPreferredLocale', () => {

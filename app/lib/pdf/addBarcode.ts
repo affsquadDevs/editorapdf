@@ -1,5 +1,3 @@
-import JsBarcode from 'jsbarcode';
-import QRCode from 'qrcode';
 import { drawCodeOnPage, resolveCodePages } from './addQrCode';
 import { loadPdfLib, toUserMessage } from './pdfErrors';
 
@@ -173,6 +171,7 @@ export async function renderBarcodeToPngBytes(
   if (format === 'QR') {
     let dataUrl: string;
     try {
+      const { default: QRCode } = await import('qrcode');
       dataUrl = await QRCode.toDataURL(trimmed, {
         errorCorrectionLevel: 'M',
         margin: 1,
@@ -189,18 +188,19 @@ export async function renderBarcodeToPngBytes(
   const jsFormat =
     format === 'ITF14' ? 'ITF14' : format === 'UPC' ? 'UPC' : format;
 
-  const render = (barHeight: number) =>
-    JsBarcode(canvas, trimmed, {
-      format: jsFormat as string,
-      width: 3,
-      height: barHeight,
-      displayValue: true,
-      margin: 10,
-      background: '#ffffff',
-      lineColor: '#000000',
-    });
-
   try {
+    const { default: JsBarcode } = await import('jsbarcode');
+    const render = (barHeight: number) =>
+      JsBarcode(canvas, trimmed, {
+        format: jsFormat as string,
+        width: 3,
+        height: barHeight,
+        displayValue: true,
+        margin: 10,
+        background: '#ffffff',
+        lineColor: '#000000',
+      });
+
     const h0 = Math.max(40, Math.min(200, pixelBarHeight));
     render(h0);
     if (targetAspect && Number.isFinite(targetAspect) && targetAspect > 0) {

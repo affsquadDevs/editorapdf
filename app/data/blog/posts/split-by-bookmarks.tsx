@@ -11,6 +11,7 @@ const siteUrl = 'https://editorapdf.com'
 const slug = 'split-by-bookmarks'
 const postPath = `/blog/${slug}`
 const heroImage = '/blog/How to Split PDF by Bookmarks_ Complete Guide to Dividing PDFs Using Bookmark Structure.png'
+const heroImageUrl = new URL(heroImage, siteUrl).href
 const datePublished = '2025-01-15'
 const dateModified = '2025-01-15'
 
@@ -369,13 +370,13 @@ export function meta(locale: AppLocale): Metadata {
       title: c.ogTitle,
       description: c.ogDesc,
       url,
-      images: [{ url: `${siteUrl}/images/blog/split-by-bookmarks-hero.png`, width: 1200, height: 630, alt: 'Banner showing PDF divided into multiple documents based on bookmark chapters' }],
+      images: [{ url: heroImageUrl, width: 1536, height: 1024, alt: 'Banner showing PDF divided into multiple documents based on bookmark chapters' }],
     },
     twitter: {
       card: 'summary_large_image',
       title: c.twTitle,
       description: c.twDesc,
-      images: [`${siteUrl}/images/blog/split-by-bookmarks-hero.png`],
+      images: [heroImageUrl],
     },
     alternates: localeAlternates(locale, postPath),
   }
@@ -411,7 +412,7 @@ export function schemas(locale: AppLocale): Record<string, unknown>[] {
     '@id': `${url}#article`,
     headline: c.artHeadline,
     description: c.artDesc,
-    image: `${siteUrl}${heroImage}`,
+    image: heroImageUrl,
     inLanguage: locale,
     author: { '@type': 'Organization', name: 'EditoraPDF Team', url: siteUrl },
     publisher: {
@@ -579,7 +580,7 @@ export function Article({ locale }: { locale: AppLocale }) {
                 {c.s3p6}
               </p>
               <p className="text-surface-300 leading-relaxed">
-                {c.s3p7a}<Link href={L('/split-by-bookmarks')} className="text-primary-400 hover:text-primary-300 underline">{c.s3p7link}</Link>{c.s3p7b}
+                {c.s3p7a}<Link href={L('/tools/split-by-bookmarks')} className="text-primary-400 hover:text-primary-300 underline">{c.s3p7link}</Link>{c.s3p7b}
               </p>
             </section>
 
@@ -610,7 +611,7 @@ export function Article({ locale }: { locale: AppLocale }) {
               <div className="mb-6">
                 <h3 className="text-2xl font-semibold text-white mb-3">{c.s4s2h}</h3>
                 <p className="text-surface-300 leading-relaxed mb-4">
-                  {c.s4s2p1a}<Link href={L('/split-by-bookmarks')} className="text-primary-400 hover:text-primary-300 underline">{c.s4s2p1link}</Link>{c.s4s2p1b}
+                  {c.s4s2p1a}<Link href={L('/tools/split-by-bookmarks')} className="text-primary-400 hover:text-primary-300 underline">{c.s4s2p1link}</Link>{c.s4s2p1b}
                 </p>
                 <p className="text-surface-300 leading-relaxed">
                   {c.s4s2p2}
@@ -1003,7 +1004,7 @@ export function Article({ locale }: { locale: AppLocale }) {
                 <li>{c.concL6}</li>
               </ul>
               <p className="text-surface-300 leading-relaxed mb-4">
-                {c.concP4a}<Link href={L('/split-by-bookmarks')} className="text-primary-400 hover:text-primary-300 underline">{c.concP4link1}</Link>{c.concP4b}<Link href={L('/edit')} className="text-primary-400 hover:text-primary-300 underline">{c.concP4link2}</Link>{c.concP4c}<Link href={L('/tools/compress')} className="text-primary-400 hover:text-primary-300 underline">{c.concP4link3}</Link>{c.concP4d}<Link href={L('/tools/merge')} className="text-primary-400 hover:text-primary-300 underline">{c.concP4link4}</Link>{c.concP4e}
+                {c.concP4a}<Link href={L('/tools/split-by-bookmarks')} className="text-primary-400 hover:text-primary-300 underline">{c.concP4link1}</Link>{c.concP4b}<Link href={L('/edit')} className="text-primary-400 hover:text-primary-300 underline">{c.concP4link2}</Link>{c.concP4c}<Link href={L('/tools/compress')} className="text-primary-400 hover:text-primary-300 underline">{c.concP4link3}</Link>{c.concP4d}<Link href={L('/tools/merge')} className="text-primary-400 hover:text-primary-300 underline">{c.concP4link4}</Link>{c.concP4e}
               </p>
               <p className="text-surface-300 leading-relaxed">
                 {c.concP5}

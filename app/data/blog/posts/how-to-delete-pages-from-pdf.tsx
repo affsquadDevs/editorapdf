@@ -10,8 +10,8 @@ import type { AppLocale } from '../../../../i18n/config'
 const siteUrl = 'https://editorapdf.com'
 const slug = 'how-to-delete-pages-from-pdf'
 const postPath = `/blog/${slug}`
-const heroImage = '/images/blog/how-to-delete-pages-from-pdf-hero.png'
-const articleImage = '/blog/How to Delete Pages from PDF Online_ Complete Guide to Removing Unwanted Pages.png'
+const heroImage = '/blog/How to Delete Pages from PDF Online_ Complete Guide to Removing Unwanted Pages.png'
+const heroImageUrl = new URL(heroImage, siteUrl).href
 const datePublished = '2026-01-15'
 const dateModified = '2026-01-15'
 
@@ -360,13 +360,13 @@ export function meta(locale: AppLocale): Metadata {
       description: c.ogDesc,
       url,
       siteName: 'EditoraPDF',
-      images: [{ url: `${siteUrl}${heroImage}`, width: 1200, height: 630, alt: c.ogAlt }],
+      images: [{ url: heroImageUrl, width: 1536, height: 1024, alt: c.ogAlt }],
     },
     twitter: {
       card: 'summary_large_image',
       title: c.twTitle,
       description: c.twDesc,
-      images: [`${siteUrl}${heroImage}`],
+      images: [heroImageUrl],
     },
     alternates: localeAlternates(locale, postPath),
   }
@@ -402,7 +402,7 @@ export function schemas(locale: AppLocale): Record<string, unknown>[] {
     '@id': `${url}#article`,
     headline: c.artHeadline,
     description: c.artDesc,
-    image: `${siteUrl}${articleImage}`,
+    image: heroImageUrl,
     inLanguage: locale,
     author: { '@type': 'Organization', name: 'EditoraPDF Team', url: siteUrl },
     publisher: {
@@ -447,7 +447,7 @@ export function Article({ locale }: { locale: AppLocale }) {
       {/* Hero Image with Title Overlay */}
       <div className="relative w-full h-[400px] md:h-[500px] overflow-hidden bg-surface-800">
         <Image fill priority sizes="100vw"
-          src={articleImage}
+          src={heroImage}
           alt={c.heroAlt}
           className="w-full h-full object-cover shadow-[inset_0_0_200px_100px_rgba(0,0,0,0.8),0_0_100px_50px_rgba(0,0,0,0.6)]"
           style={{
@@ -556,7 +556,7 @@ export function Article({ locale }: { locale: AppLocale }) {
                 {c.s3p3}
               </p>
               <p className="text-surface-300 leading-relaxed">
-                {c.s3p4a}<Link href={L('/deletepages')} className="text-primary-400 hover:text-primary-300 underline">{c.s3p4link}</Link>{c.s3p4b}
+                {c.s3p4a}<Link href={L('/tools/delete-pages')} className="text-primary-400 hover:text-primary-300 underline">{c.s3p4link}</Link>{c.s3p4b}
               </p>
             </section>
 
@@ -569,7 +569,7 @@ export function Article({ locale }: { locale: AppLocale }) {
               <div className="mb-6">
                 <h3 className="text-2xl font-semibold text-white mb-3">{c.s4s1h}</h3>
                 <p className="text-surface-300 leading-relaxed mb-4">
-                  {c.s4s1p1a}<Link href={L('/deletepages')} className="text-primary-400 hover:text-primary-300 underline">{c.s4s1p1link}</Link>{c.s4s1p1b}
+                  {c.s4s1p1a}<Link href={L('/tools/delete-pages')} className="text-primary-400 hover:text-primary-300 underline">{c.s4s1p1link}</Link>{c.s4s1p1b}
                 </p>
               </div>
 
@@ -864,7 +864,7 @@ export function Article({ locale }: { locale: AppLocale }) {
                 <div>
                   <h3 className="text-xl font-semibold text-white mb-2">{c.fv1q}</h3>
                   <p className="text-surface-300 leading-relaxed">
-                    {c.fv1a1}<Link href={L('/deletepages')} className="text-primary-400 hover:text-primary-300 underline">{c.fv1aLink}</Link>{c.fv1a2}
+                    {c.fv1a1}<Link href={L('/tools/delete-pages')} className="text-primary-400 hover:text-primary-300 underline">{c.fv1aLink}</Link>{c.fv1a2}
                   </p>
                 </div>
 
@@ -927,7 +927,7 @@ export function Article({ locale }: { locale: AppLocale }) {
                 <div>
                   <h3 className="text-xl font-semibold text-white mb-2">{c.fv10q}</h3>
                   <p className="text-surface-300 leading-relaxed">
-                    {c.fv10a1}<Link href={L('/extractpages')} className="text-primary-400 hover:text-primary-300 underline">{c.fv10aLink}</Link>{c.fv10a2}
+                    {c.fv10a1}<Link href={L('/tools/extract-pages')} className="text-primary-400 hover:text-primary-300 underline">{c.fv10aLink}</Link>{c.fv10a2}
                   </p>
                 </div>
 
@@ -967,7 +967,7 @@ export function Article({ locale }: { locale: AppLocale }) {
                 <li>{c.s8l6}</li>
               </ul>
               <p className="text-surface-300 leading-relaxed mb-4">
-                {c.s8p4a}<Link href={L('/deletepages')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link1}</Link>{c.s8p4b}<Link href={L('/edit')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link2}</Link>{c.s8p4c}<Link href={L('/tools/merge')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link3}</Link>{c.s8p4d}<Link href={L('/tools/compress')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link4}</Link>{c.s8p4e}
+                {c.s8p4a}<Link href={L('/tools/delete-pages')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link1}</Link>{c.s8p4b}<Link href={L('/edit')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link2}</Link>{c.s8p4c}<Link href={L('/tools/merge')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link3}</Link>{c.s8p4d}<Link href={L('/tools/compress')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link4}</Link>{c.s8p4e}
               </p>
               <p className="text-surface-300 leading-relaxed">
                 {c.s8p5}

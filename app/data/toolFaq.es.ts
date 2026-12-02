@@ -299,8 +299,8 @@ export const toolFaqEs: Record<string, FAQItem[]> = {
     { question: "¿Se sube mi documento a algún sitio?", answer: "No. La conversión se ejecuta en tu navegador, así que el documento permanece en tu dispositivo. La herramienta es gratuita, sin cuenta ni marca de agua." },
   ],
   "excel-to-pdf": [
-    { question: "¿Qué formatos de hoja de cálculo puedo convertir?", answer: "Sube un libro .xlsx (Excel 2007 o posterior). Cada hoja se distribuye como una tabla en páginas PDF para compartir o imprimir los datos sin Excel." },
-    { question: "¿Qué ocurre con los libros que tienen varias hojas?", answer: "Cada hoja se convierte en orden y empieza en una página nueva, con el nombre de la hoja como encabezado. Las tablas anchas se reparten en varias páginas para que no se pierda ninguna columna." },
+    { question: "¿Qué formatos de hoja de cálculo puedo convertir?", answer: "Selecciona un libro en formato XLS o XLSX. El conversor coloca sus hojas visibles como tablas en un PDF." },
+    { question: "¿Qué ocurre con los libros que tienen varias hojas?", answer: "Las hojas visibles que contienen datos mantienen el orden del libro. Cada una empieza en una página nueva con su nombre como encabezado. Las tablas anchas se reparten en varias páginas para incluir todas las columnas." },
     { question: "¿La conversión es privada?", answer: "Sí. El libro se procesa localmente en tu navegador y nunca se sube, así que los datos financieros o personales permanecen en tu dispositivo. La herramienta es gratuita y no necesita cuenta." },
   ],
   "metadata": [

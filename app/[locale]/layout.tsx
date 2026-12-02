@@ -8,9 +8,6 @@ import { getMessages } from '../i18n/messages'
 const siteUrl = 'https://editorapdf.com'
 const siteName = 'EditoraPDF'
 
-// Google Tag Manager Container ID (handled in root layout only)
-const GTM_ID = 'GTM-P5DF8WL7'
-
 // Per-locale SEO title & description
 const localeSeo: Record<AppLocale, { title: string; description: string; ogLocale: string }> = {
   en: {
@@ -92,10 +89,6 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
       images: [`${siteUrl}/og/og-image.png`],
       creator: '@editora_pdf',
       site: '@editora_pdf',
-    },
-    robots: {
-      index: true,
-      follow: true,
     },
   }
 }
@@ -196,16 +189,14 @@ export default function LocaleLayout({
           pages can be statically rendered). Correct it to this route's locale on the
           live DOM for screen readers / assistive tech and JS-aware crawlers. hreflang
           remains the authoritative language signal for search engines. */}
-      {locale !== defaultLocale && (
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `document.documentElement.lang=${JSON.stringify(locale)}`,
-          }}
-        />
-      )}
+      <script
+        dangerouslySetInnerHTML={{
+          __html: `document.documentElement.lang=${JSON.stringify(locale)}`,
+        }}
+      />
       {/* No id="main-content" here — the skip-link target lives in the root layout;
           a second one would be a duplicate id and break the skip link. */}
-      <div className="relative min-h-screen flex flex-col">
+      <div lang={locale} className="relative min-h-screen flex flex-col">
         <div className="fixed inset-0 bg-mesh -z-10" aria-hidden="true" />
         <div className="fixed inset-0 bg-grid opacity-30 -z-10" aria-hidden="true" />
         {children}

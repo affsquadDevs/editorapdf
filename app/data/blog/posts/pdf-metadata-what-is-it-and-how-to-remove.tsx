@@ -389,7 +389,7 @@ export function Article({ locale }: { locale: AppLocale }) {
                   {
                     step: 2,
                     title: c.st2title,
-                    body: <>{c.st2a}<Link href={L('/tools/edit-metadata')} className="text-primary-400 hover:text-primary-300 underline">{c.st2link}</Link>{c.st2b}</>,
+                    body: <>{c.st2a}<Link href={L('/tools/metadata')} className="text-primary-400 hover:text-primary-300 underline">{c.st2link}</Link>{c.st2b}</>,
                   },
                   {
                     step: 3,
@@ -469,7 +469,7 @@ export function Article({ locale }: { locale: AppLocale }) {
                   {c.ctaBtn1}
                   <svg className="w-4 h-4 transition-transform group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg>
                 </Link>
-                <Link href={L('/tools/edit-metadata')} className="btn-secondary inline-flex items-center gap-2">
+                <Link href={L('/tools/metadata')} className="btn-secondary inline-flex items-center gap-2">
                   {c.ctaBtn2}
                 </Link>
               </div>

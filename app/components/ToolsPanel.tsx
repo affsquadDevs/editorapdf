@@ -1,8 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
-import ToolView from './ToolView';
 import { useAppTranslations } from '../i18n/TranslationProvider';
 import {
   // Organize & Pages
@@ -168,15 +167,15 @@ const toolCategories: ToolCategory[] = [
         icon: <Presentation size={ICON_SIZE} strokeWidth={ICON_STROKE} />,
       },
       {
-        id: 'html-to-pdf', title: 'HTML to PDF', description: 'Convert any webpage or HTML file to PDF', color: 'error',
+        id: 'html-to-pdf', title: 'HTML to PDF', description: 'Convert a saved HTML file to PDF', color: 'error',
         icon: <Globe size={ICON_SIZE} strokeWidth={ICON_STROKE} />,
       },
       {
-        id: 'word-to-pdf', title: 'Word to PDF', description: 'Convert DOCX / DOC documents to PDF', color: 'info',
+        id: 'word-to-pdf', title: 'Word to PDF', description: 'Convert DOCX documents to PDF', color: 'info',
         icon: <FileUp size={ICON_SIZE} strokeWidth={ICON_STROKE} />,
       },
       {
-        id: 'excel-to-pdf', title: 'Excel to PDF', description: 'Convert XLSX spreadsheets to PDF', color: 'success',
+        id: 'excel-to-pdf', title: 'Excel to PDF', description: 'Convert visible sheets from XLS or XLSX to PDF', color: 'success',
         icon: <Sheet size={ICON_SIZE} strokeWidth={ICON_STROKE} />,
       },
       {

@@ -1,5 +1,4 @@
 import type { PDFImage, PDFPage } from 'pdf-lib';
-import QRCode from 'qrcode';
 import {
   clampRectToView,
   getPageView,
@@ -123,6 +122,7 @@ export async function renderQrToPngBytes(content: string, pixelSize: number): Pr
   if (isBlankQrContent(text)) throw new QrCodeError('EMPTY');
   let qrDataUrl: string;
   try {
+    const { default: QRCode } = await import('qrcode');
     qrDataUrl = await QRCode.toDataURL(text, {
       width: Math.min(2048, Math.max(128, Math.round(pixelSize))),
       margin: 1,

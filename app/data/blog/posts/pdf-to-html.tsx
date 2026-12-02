@@ -11,6 +11,7 @@ const siteUrl = 'https://editorapdf.com'
 const slug = 'pdf-to-html'
 const postPath = `/blog/${slug}`
 const heroImage = '/blog/How to Convert PDF to HTML Online_ Complete Guide to PDF to HTML Conversion.png'
+const heroImageUrl = new URL(heroImage, siteUrl).href
 const datePublished = '2026-02-22'
 const dateModified = '2026-02-22'
 
@@ -435,9 +436,9 @@ export function meta(locale: AppLocale): Metadata {
       siteName: 'EditoraPDF',
       images: [
         {
-          url: `${siteUrl}/images/blog/pdf-to-html-hero.png`,
-          width: 1200,
-          height: 630,
+          url: heroImageUrl,
+          width: 1536,
+          height: 1024,
           alt: c.ogAlt,
         },
       ],
@@ -446,7 +447,7 @@ export function meta(locale: AppLocale): Metadata {
       card: 'summary_large_image',
       title: c.twTitle,
       description: c.twDesc,
-      images: [`${siteUrl}/images/blog/pdf-to-html-hero.png`],
+      images: [heroImageUrl],
     },
     alternates: localeAlternates(locale, postPath),
   }
@@ -482,7 +483,7 @@ export function schemas(locale: AppLocale): Record<string, unknown>[] {
     '@id': `${url}#article`,
     headline: c.artHeadline,
     description: c.artDesc,
-    image: `${siteUrl}${heroImage}`,
+    image: heroImageUrl,
     inLanguage: locale,
     author: { '@type': 'Organization', name: 'EditoraPDF Team', url: siteUrl },
     publisher: {

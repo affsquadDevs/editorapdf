@@ -2,12 +2,10 @@ import type { Metadata } from 'next'
 import BlogIndex from '../../components/BlogIndex'
 import { localeAlternates, pageOpenGraph } from '../../lib/seo'
 import { getMessages } from '../../i18n/messages'
+import { TRANSLATIONS } from '../../data/blog/indexContent'
 import { supportedLocales, normalizeLocale, type AppLocale } from '../../../i18n/config'
 
 const siteUrl = 'https://editorapdf.com'
-const BLOG_TITLE = 'Blog - Tips & Guides'
-const BLOG_DESC =
-  'Learn PDF editing tips, tricks, and best practices. Stay updated with the latest features and tutorials for EditoraPDF.'
 
 export function generateStaticParams() {
   return supportedLocales.map((locale) => ({ locale }))
@@ -15,10 +13,13 @@ export function generateStaticParams() {
 
 export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
   const locale = normalizeLocale(params.locale)
+  const title = TRANSLATIONS[locale]?.pageTitle ?? 'Blog & Resources'
+  const description = TRANSLATIONS[locale]?.pageSubtitle ?? 'Tips, tutorials, and guides to help you master PDF editing.'
   return {
-    title: BLOG_TITLE,
-    description: BLOG_DESC,
-    openGraph: pageOpenGraph(locale, '/blog', BLOG_TITLE, BLOG_DESC, 'EditoraPDF — Blog'),
+    title,
+    description,
+    openGraph: pageOpenGraph(locale, '/blog', title, description),
+    twitter: { card: 'summary_large_image', title, description, images: ['/og/og-image.png'] },
     alternates: localeAlternates(locale, '/blog'),
   }
 }

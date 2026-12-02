@@ -11,6 +11,7 @@ const siteUrl = 'https://editorapdf.com'
 const slug = 'split-by-size'
 const postPath = `/blog/${slug}`
 const heroImage = '/blog/Split PDF by Size_ Complete Guide to Dividing Large PDFs by File Size.png'
+const heroImageUrl = new URL(heroImage, siteUrl).href
 const datePublished = '2026-02-22'
 const dateModified = '2026-02-22'
 
@@ -416,13 +417,13 @@ export function meta(locale: AppLocale): Metadata {
       description: c.ogDesc,
       url,
       siteName: 'EditoraPDF',
-      images: [{ url: `${siteUrl}/images/blog/split-by-size-hero.png`, width: 1200, height: 630, alt: c.heroAlt }],
+      images: [{ url: heroImageUrl, width: 1536, height: 1024, alt: c.heroAlt }],
     },
     twitter: {
       card: 'summary_large_image',
       title: c.twTitle,
       description: c.twDesc,
-      images: [`${siteUrl}/images/blog/split-by-size-hero.png`],
+      images: [heroImageUrl],
     },
     alternates: localeAlternates(locale, postPath),
   }
@@ -458,7 +459,7 @@ export function schemas(locale: AppLocale): Record<string, unknown>[] {
     '@id': `${url}#article`,
     headline: c.artHeadline,
     description: c.artDesc,
-    image: `${siteUrl}${heroImage}`,
+    image: heroImageUrl,
     inLanguage: locale,
     author: { '@type': 'Organization', name: 'EditoraPDF Team', url: siteUrl },
     publisher: {

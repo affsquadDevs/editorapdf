@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import QRCode from 'qrcode';
 import { loadPdfDocument, renderPageToDataUrl } from '../lib/pdf/pdfRender';
 import { useAppTranslations } from '../i18n/TranslationProvider';
 
@@ -71,6 +70,7 @@ export default function QrCodePreview({
         return;
       }
       try {
+        const { default: QRCode } = await import('qrcode');
         const url = await QRCode.toDataURL(qrContent.trim(), {
           errorCorrectionLevel: 'M',
           margin: 1,

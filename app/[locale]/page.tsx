@@ -1,7 +1,6 @@
 import Link from 'next/link';
-import Script from 'next/script';
-import { generateFAQSchema } from '../data/faq';
-import LazyFAQ from '../components/LazyFAQ';
+import { notFound } from 'next/navigation';
+import FAQ from '../components/FAQ';
 import Header from '../components/Header';
 import {
   FilePlus2, Scissors, GripVertical, RotateCw, Trash2,
@@ -13,7 +12,7 @@ import {
 } from 'lucide-react';
 
 import type { Metadata } from 'next';
-import type { AppLocale } from '../../i18n/config';
+import { isSupportedLocale } from '../../i18n/config';
 import { getMessages } from '../i18n/messages';
 import { localeAlternates, pageOpenGraph } from '../lib/seo';
 
@@ -21,7 +20,8 @@ const siteUrl = 'https://editorapdf.com';
 
 // Canonical + hreflang for the locale home (was provided by the [locale] layout's
 // headers()-based metadata; now per-page so the route can be statically rendered).
-export function generateMetadata({ params }: { params: { locale: AppLocale } }): Metadata {
+export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
+  if (!isSupportedLocale(params.locale)) notFound();
   const m = getMessages(params.locale) as Record<string, string>;
   const t = (k: string) => m[k] ?? k;
   const title = `${t('hero.title.leading')} ${t('hero.title.trailing')}`.trim();
@@ -31,18 +31,12 @@ export function generateMetadata({ params }: { params: { locale: AppLocale } }):
   };
 }
 
-export default function Home({ params }: { params: { locale: AppLocale } }) {
+export default function Home({ params }: { params: { locale: string } }) {
   const locale = params.locale;
+  if (!isSupportedLocale(locale)) notFound();
   const messages = getMessages(locale) as Record<string, string>;
   const t = (k: string) => messages[k] ?? k;
   const withLocale = (path: string) => `/${locale}${path}`;
-
-  // FAQ Schema for SEO - Generated from reusable per-locale data
-  const faqSchema = generateFAQSchema(siteUrl, locale);
-
-  // NOTE: HowTo structured data intentionally removed. Google deprecated HowTo rich
-  // results in 2023 (no SERP feature on desktop or mobile), so it added payload with
-  // zero rich-result benefit. The page's WebApplication + FAQ schema remain.
 
   // NOTE: Product/Review structured data intentionally removed.
   // Hardcoded aggregateRating + fabricated reviews violate Google's review-snippet
@@ -57,7 +51,7 @@ export default function Home({ params }: { params: { locale: AppLocale } }) {
     '@id': `${siteUrl}/#webapp`,
     name: 'EditoraPDF',
     alternateName: t('schema.app.altName'),
-    url: siteUrl,
+    url: `${siteUrl}/${locale}`,
     description: t('schema.app.desc'),
     applicationCategory: 'BusinessApplication',
     applicationSubCategory: t('schema.app.subCategory'),
@@ -98,12 +92,6 @@ export default function Home({ params }: { params: { locale: AppLocale } }) {
     image: [
       `${siteUrl}/og/og-image.png`,
     ],
-    screenshot: [
-      {
-        '@type': 'ImageObject',
-        url: `${siteUrl}/screenshots/editor.png`,
-      },
-    ],
     softwareHelp: {
       '@type': 'CreativeWork',
       name: t('nav.contact'),
@@ -126,18 +114,9 @@ export default function Home({ params }: { params: { locale: AppLocale } }) {
 
   return (
     <>
-      {/* Structured Data Scripts - Load after page is interactive to improve TBT */}
-      <Script
-        id="jsonld-webapp"
+      <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(webAppSchema) }}
-        strategy="lazyOnload"
-      />
-      <Script
-        id="jsonld-faq"
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
-        strategy="lazyOnload"
       />
 
       {/* AdSense is loaded once globally in the root layout — the duplicate loader that
@@ -150,7 +129,7 @@ export default function Home({ params }: { params: { locale: AppLocale } }) {
       <div className="flex-1 flex items-center justify-center p-6 ">
           <div className="max-w-5xl w-full">
             {/* Hero Section */}
-            <section className="relative mb-16 animate-fade-in" aria-labelledby="hero-heading">
+            <section className="relative mb-16" aria-labelledby="hero-heading">
               {/* Hero Card Container */}
               <div className="relative card p-8 md:p-12 lg:p-16 bg-gradient-to-br from-surface-800/80 via-surface-800/60 to-surface-900/80 border-primary-500/20 backdrop-blur-sm md:backdrop-blur-xl overflow-hidden">
                 {/* Decorative Background Elements */}
@@ -159,7 +138,7 @@ export default function Home({ params }: { params: { locale: AppLocale } }) {
                 
                 <div className="relative z-10 text-center">
                   {/* Badge */}
-                  <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-primary-500/15 border border-primary-500/30 text-primary-300 text-sm font-semibold mb-6 shadow-lg shadow-primary-500/10 animate-fade-in-up delay-100" role="status">
+                  <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-primary-500/15 border border-primary-500/30 text-primary-300 text-sm font-semibold mb-6 shadow-lg shadow-primary-500/10" role="status">
                     <span className="relative flex h-2 w-2" aria-hidden="true">
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary-400 opacity-75"></span>
                       <span className="relative inline-flex rounded-full h-2 w-2 bg-primary-500"></span>
@@ -168,22 +147,28 @@ export default function Home({ params }: { params: { locale: AppLocale } }) {
                   </div>
                   
                   {/* Main Heading */}
-                  <h1 id="hero-heading" className="text-4xl md:text-5xl lg:text-6xl font-extrabold text-white mb-6 tracking-tight leading-tight animate-fade-in-up delay-200">
+                  <h1 id="hero-heading" className="text-4xl md:text-5xl lg:text-6xl font-extrabold text-white mb-6 tracking-tight leading-tight">
                     {t('hero.title.leading')}{' '}
                     <span className="text-gradient-animated">{t('hero.title.trailing')}</span>
                     <br className="hidden sm:block" />
+                    {' '}
                     <span className="text-3xl md:text-4xl lg:text-5xl font-bold text-surface-200">{t('hero.noSoftware')}</span>
                   </h1>
                   
                   {/* Description */}
-                  <p className="text-lg md:text-xl text-surface-300 max-w-3xl mx-auto mb-8 leading-relaxed animate-fade-in-up delay-300">
+                  <p className="text-lg md:text-xl text-surface-300 max-w-3xl mx-auto mb-8 leading-relaxed">
                     {t('hero.desc')}
                     <br className="hidden md:block" />
                     <span className="text-base md:text-lg text-surface-400">{t('hero.subdesc')}</span>
                   </p>
 
+                  <Link href={withLocale('/edit')} className="btn-primary btn-lg inline-flex mb-8">
+                    <PenSquare size={20} aria-hidden="true" />
+                    {t('cta.edit')}
+                  </Link>
+
                   {/* Trust Indicators */}
-                  <div className="flex flex-wrap items-center justify-center gap-6 md:gap-8 mb-8 text-sm text-surface-400 animate-fade-in-up delay-400">
+                  <div className="flex flex-wrap items-center justify-center gap-6 md:gap-8 mb-8 text-sm text-surface-400">
                     <div className="flex items-center gap-2">
                       <Shield size={20} strokeWidth={2} className="text-success-400" />
                       <span className="font-medium text-surface-300">{t('trust.free')}</span>
@@ -502,9 +487,8 @@ export default function Home({ params }: { params: { locale: AppLocale } }) {
               </div>
             </section>
 
-            {/* FAQ Section (lazy on scroll to reduce initial JS on mobile) */}
             <div className="mt-20 animate-fade-in delay-600">
-              <LazyFAQ />
+              <FAQ locale={locale} />
             </div>
           </div>
         </div>

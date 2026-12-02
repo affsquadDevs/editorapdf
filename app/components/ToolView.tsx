@@ -146,9 +146,9 @@ const toolConfigs: Record<string, {
   'pdf-to-html':     { acceptMultiple: false, uploadLabel: 'Drop a PDF to convert to HTML',          uploadDescription: 'Upload the PDF to convert into a web page',             actionLabel: 'Convert to HTML',       resultLabel: 'HTML File',         steps: ['Upload a PDF file', 'Choose pages to convert (optional)', 'Click "Convert to HTML" to download'] },
   'pdf-to-markdown': { acceptMultiple: false, uploadLabel: 'Drop a PDF to convert to Markdown',      uploadDescription: 'Upload the PDF to extract content as Markdown',         actionLabel: 'Convert to Markdown',   resultLabel: 'Markdown File',     steps: ['Upload a PDF file', 'Choose pages to convert (optional)', 'Click "Convert to Markdown" to download .md'] },
   'pdf-to-pptx':     { acceptMultiple: false, uploadLabel: 'Drop a PDF to convert to PowerPoint',    uploadDescription: 'Upload the PDF to convert to presentation slides',      actionLabel: 'Convert to PowerPoint', resultLabel: 'PowerPoint File',   steps: ['Upload a PDF file', 'Choose slide options', 'Click "Convert to PowerPoint" to download .pptx'] },
-  'html-to-pdf':     { acceptMultiple: false, acceptTypes: '.html,.htm,text/html', uploadLabel: 'Drop an HTML file', uploadDescription: 'Upload HTML file to convert to PDF', actionLabel: 'Convert to PDF', resultLabel: 'PDF Document', steps: ['Upload HTML file or enter a URL', 'Configure page size & margins', 'Click "Convert to PDF" to download'] },
-  'word-to-pdf':     { acceptMultiple: false, acceptTypes: '.doc,.docx', uploadLabel: 'Drop a Word document', uploadDescription: 'Upload .doc or .docx file to convert to PDF', actionLabel: 'Convert to PDF', resultLabel: 'PDF Document', steps: ['Upload a Word document', 'Preview conversion settings', 'Click "Convert to PDF" to download'] },
-  'excel-to-pdf':    { acceptMultiple: false, acceptTypes: '.xls,.xlsx', uploadLabel: 'Drop an Excel file', uploadDescription: 'Upload .xls or .xlsx file to convert to PDF', actionLabel: 'Convert to PDF', resultLabel: 'PDF Document', steps: ['Upload an Excel spreadsheet', 'Choose sheets to include', 'Click "Convert to PDF" to download'] },
+  'html-to-pdf':     { acceptMultiple: false, acceptTypes: '.html,.htm,text/html', uploadLabel: 'Drop an HTML file', uploadDescription: 'Upload an HTML file to convert to PDF', actionLabel: 'Convert to PDF', resultLabel: 'PDF Document', steps: ['Choose a saved .html or .htm file', 'Click "Convert to PDF"', 'Download the PDF'] },
+  'word-to-pdf':     { acceptMultiple: false, acceptTypes: '.docx', uploadLabel: 'Drop a Word document', uploadDescription: 'Upload a .docx file to convert to PDF', actionLabel: 'Convert to PDF', resultLabel: 'PDF Document', steps: ['Choose a .docx document', 'Click "Convert to PDF"', 'Download the PDF'] },
+  'excel-to-pdf':    { acceptMultiple: false, acceptTypes: '.xls,.xlsx', uploadLabel: 'Drop an Excel file', uploadDescription: 'Upload an .xls or .xlsx file to convert its visible sheets', actionLabel: 'Convert to PDF', resultLabel: 'PDF Document', steps: ['Choose an .xls or .xlsx workbook', 'Click "Convert to PDF"', 'Download the PDF'] },
 
   // ── Edit & Enhance ──
   compress:          { acceptMultiple: false, uploadLabel: 'Drop a PDF file to compress',            uploadDescription: 'Upload the PDF you want to reduce in size',             actionLabel: 'Compress PDF',          resultLabel: 'Compressed PDF',    steps: ['Upload a PDF file', 'Choose compression level', 'Click "Compress PDF" to reduce size'] },
@@ -647,6 +647,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
     setSignatureY(0.5);
     setTypedSignature('');
     setSignatureFontSize(24);
+    setSignatureFontSizeDraft(null);
     setSignatureWidthPts(200);
     setSignatureHeightPts(80);
     setIsSignaturePadOpen(false);
@@ -1761,7 +1762,6 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       try {
         const file = files[0];
         const pdfBytes = await wordToPdf(file, {
-          preserveFormatting: true,
           pageSize: 'A4',
           orientation: 'portrait',
         });
