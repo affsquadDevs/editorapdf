@@ -119,9 +119,6 @@ export default function Home({ params }: { params: { locale: string } }) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(webAppSchema) }}
       />
 
-      {/* AdSense is loaded once globally in the root layout — the duplicate loader that
-          used to live here was removed to avoid fetching adsbygoogle.js twice on the home page. */}
-
       <main className="min-h-screen flex flex-col" role="main">
       <Header />
 
