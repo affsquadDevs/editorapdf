@@ -1,9 +1,16 @@
-import { PDFDocument } from 'pdf-lib';
+import { loadPdfLib } from './pdfErrors';
+import { blankPageLike, planInsertBlank, pruneUnreachableObjects, rearrangePages } from './pageOps';
 
 export type InsertPosition = 'beginning' | 'end' | 'after';
 
 /**
- * Insert blank pages into a PDF
+ * Insert blank pages into a PDF.
+ *
+ * Works IN PLACE on the loaded document so bookmarks, metadata, forms and internal links survive.
+ * The blank pages take the visible size (CropBox) and the /Rotate of the page they are inserted
+ * next to - page 1 for 'beginning', the last page for 'end', page N for 'after' N - so a blank
+ * added to a landscape scan or next to a differently sized page looks like its neighbour.
+ *
  * @param file PDF file
  * @param position Where to insert: 'beginning', 'end', or 'after'
  * @param numberOfPages Number of blank pages to insert
@@ -16,67 +23,31 @@ export async function insertBlankPages(
   numberOfPages: number,
   afterPageNumber?: number
 ): Promise<Uint8Array> {
-  if (numberOfPages < 1 || numberOfPages > 100) {
+  if (!Number.isInteger(numberOfPages) || numberOfPages < 1 || numberOfPages > 100) {
     throw new Error('Number of pages must be between 1 and 100');
   }
 
-  // Load the source PDF
-  const arrayBuffer = await file.arrayBuffer();
-  const sourcePdf = await PDFDocument.load(arrayBuffer);
-  const totalPages = sourcePdf.getPageCount();
+  const doc = await loadPdfLib(file, { updateMetadata: false });
+  const totalPages = doc.getPageCount();
 
-  // Validate afterPageNumber if position is 'after'
   if (position === 'after') {
-    if (afterPageNumber === undefined || afterPageNumber < 1 || afterPageNumber > totalPages) {
+    if (
+      afterPageNumber === undefined ||
+      !Number.isInteger(afterPageNumber) ||
+      afterPageNumber < 1 ||
+      afterPageNumber > totalPages
+    ) {
       throw new Error(`Page number must be between 1 and ${totalPages}`);
     }
   }
 
-  // Get the dimensions of the first page to match blank page size
-  const firstPage = sourcePdf.getPage(0);
-  const { width, height } = firstPage.getSize();
+  const insertAt = position === 'beginning' ? 0 : position === 'end' ? totalPages : afterPageNumber!;
+  const referenceIndex = position === 'beginning' ? 0 : insertAt - 1;
+  const blank = blankPageLike(doc.getPage(referenceIndex));
 
-  // Create new PDF
-  const newPdf = await PDFDocument.create();
-
-  // Copy all pages from source PDF
-  const copiedPages = await newPdf.copyPages(sourcePdf, Array.from({ length: totalPages }, (_, i) => i));
-
-  if (position === 'beginning') {
-    // Add blank pages first
-    for (let i = 0; i < numberOfPages; i++) {
-      newPdf.addPage([width, height]);
-    }
-    // Then add all original pages
-    copiedPages.forEach((page) => {
-      newPdf.addPage(page);
-    });
-  } else if (position === 'end') {
-    // Add all original pages first
-    copiedPages.forEach((page) => {
-      newPdf.addPage(page);
-    });
-    // Then add blank pages at the end
-    for (let i = 0; i < numberOfPages; i++) {
-      newPdf.addPage([width, height]);
-    }
-  } else if (position === 'after') {
-    // Add pages before the insertion point
-    for (let i = 0; i < afterPageNumber!; i++) {
-      newPdf.addPage(copiedPages[i]);
-    }
-    // Add blank pages
-    for (let i = 0; i < numberOfPages; i++) {
-      newPdf.addPage([width, height]);
-    }
-    // Add remaining pages
-    for (let i = afterPageNumber!; i < copiedPages.length; i++) {
-      newPdf.addPage(copiedPages[i]);
-    }
-  }
-
-  // Save the PDF
-  return newPdf.save();
+  rearrangePages(doc, planInsertBlank(totalPages, insertAt, numberOfPages, blank));
+  pruneUnreachableObjects(doc);
+  return doc.save();
 }
 
 /**

@@ -1,317 +1,110 @@
-import { loadPdfDocument } from './pdfRender';
-import { extractTextFromPage } from './pdfExtract';
+import { parseNumberCellDetailed } from './textLayout';
+import { extractTables } from './tableExtract';
+
+export type CsvDelimiter = ',' | ';' | '\t' | '|';
+export type CsvQuoteChar = '"' | "'";
 
 export interface PdfToCsvOptions {
   pageRange?: string; // Optional page range (e.g., "1-5", "1,3,5", "all")
-  detectTables?: boolean; // Try to detect and extract tables
-  delimiter?: string; // CSV delimiter (default: ',')
-  quoteChar?: string; // CSV quote character (default: '"')
-  separateFiles?: boolean; // Create separate CSV file for each page (default: false)
+  delimiter?: CsvDelimiter | string; // default ','
+  quoteChar?: CsvQuoteChar | string; // default '"'
+  separateFiles?: boolean; // one CSV per page (default: false, one combined CSV)
+  /** Prefix the file with the UTF-8 byte order mark so Excel reads accents/Cyrillic (default true). */
+  bom?: boolean;
+  /**
+   * Neutralise spreadsheet formula injection: a cell that starts with = + - @ (and is not a
+   * number) gets a leading apostrophe so Excel/LibreOffice show it as text (default true).
+   */
+  neutralizeFormulas?: boolean;
 }
 
-/**
- * Escape CSV field value
- */
-function escapeCsvField(value: string, delimiter: string, quoteChar: string): string {
-  // If value contains delimiter, newline, or quote, wrap in quotes
-  if (value.includes(delimiter) || value.includes('\n') || value.includes('\r') || value.includes(quoteChar)) {
-    // Escape quotes by doubling them
-    return `${quoteChar}${value.replace(new RegExp(quoteChar, 'g'), quoteChar + quoteChar)}${quoteChar}`;
-  }
-  return value;
+export interface CsvFile {
+  bytes: Uint8Array;
+  filename: string;
 }
 
-/**
- * Convert table to CSV string
- */
-function tableToCsv(table: string[][], delimiter: string, quoteChar: string): string {
-  if (table.length === 0) {
-    return '';
-  }
+const UTF8_BOM = '﻿';
+const LINE_BREAK = '\r\n'; // RFC 4180
+const FORMULA_START = /^[=+\-@\t\r]/;
 
+/** True for text a spreadsheet would evaluate rather than display. */
+function looksLikeFormula(value: string): boolean {
+  if (!FORMULA_START.test(value)) return false;
+  if (value === '-') return false; // common "empty cell" marker
+  return parseNumberCellDetailed(value) === null; // "-5.20", "+12%", "-1,234.50" are numbers
+}
+
+/** RFC 4180 field: quoted when it holds the delimiter, the quote character or a line break. */
+export function escapeCsvField(
+  value: string,
+  delimiter = ',',
+  quoteChar = '"',
+  neutralizeFormulas = true
+): string {
+  let field = value;
+  let mustQuote = false;
+  if (neutralizeFormulas && looksLikeFormula(field)) {
+    field = `'${field}`;
+    mustQuote = true;
+  }
+  if (mustQuote || field.includes(delimiter) || field.includes(quoteChar) || /[\r\n]/.test(field)) {
+    return `${quoteChar}${field.split(quoteChar).join(quoteChar + quoteChar)}${quoteChar}`;
+  }
+  return field;
+}
+
+/** Table (ragged rows allowed) -> CSV text; every row is padded to the widest row. */
+export function tableToCsv(
+  table: string[][],
+  delimiter = ',',
+  quoteChar = '"',
+  neutralizeFormulas = true
+): string {
+  if (table.length === 0) return '';
+  const width = table.reduce((max, row) => Math.max(max, row.length), 0);
   return table
-    .map(row => {
-      // Ensure row has same number of columns as first row
-      const maxCols = Math.max(...table.map(r => r.length));
-      const paddedRow = [...row];
-      while (paddedRow.length < maxCols) {
-        paddedRow.push('');
-      }
-
-      return paddedRow
-        .map(cell => escapeCsvField(String(cell || ''), delimiter, quoteChar))
-        .join(delimiter);
+    .map((row) => {
+      const cells: string[] = [];
+      for (let i = 0; i < width; i++) cells.push(escapeCsvField(String(row[i] ?? ''), delimiter, quoteChar, neutralizeFormulas));
+      return cells.join(delimiter);
     })
-    .join('\n');
+    .join(LINE_BREAK);
 }
 
 /**
- * Group text items by lines (similar Y position)
+ * Convert PDF tables to CSV. Returns one file per page (separateFiles) or a single combined
+ * CSV with "Page N" marker rows between pages. Throws when the selected pages hold no
+ * selectable text (scans) or when the page range is invalid.
  */
-function groupTextByLines(texts: any[]): string[] {
-  const lines: Array<{ y: number; items: any[] }> = [];
-  
-  for (const text of texts) {
-    // Find line with similar Y position (within 0.02 tolerance)
-    let foundLine = false;
-    for (const line of lines) {
-      if (Math.abs(line.y - text.y) < 0.02) {
-        line.items.push(text);
-        foundLine = true;
-        break;
-      }
-    }
-    
-    if (!foundLine) {
-      lines.push({ y: text.y, items: [text] });
-    }
-  }
-  
-  // Sort lines by Y position (top to bottom)
-  lines.sort((a, b) => b.y - a.y);
-  
-  // Convert to string array
-  return lines.map(line => {
-    // Sort items in line by X position (left to right)
-    line.items.sort((a, b) => a.x - b.x);
-    return line.items.map(item => item.text).join(' ');
-  });
-}
-
-/**
- * Detect table structure from extracted text
- */
-function detectTableStructure(texts: any[]): string[][] {
-  // Group texts by Y position (rows)
-  const rows: Array<{ y: number; items: any[] }> = [];
-  
-  for (const text of texts) {
-    // Find row with similar Y position (within 0.015 tolerance for better row detection)
-    let foundRow = false;
-    for (const row of rows) {
-      if (Math.abs(row.y - text.y) < 0.015) {
-        row.items.push(text);
-        foundRow = true;
-        break;
-      }
-    }
-    
-    if (!foundRow) {
-      rows.push({ y: text.y, items: [text] });
-    }
-  }
-  
-  // Sort rows by Y position (top to bottom)
-  rows.sort((a, b) => b.y - a.y);
-  
-  // Detect columns by analyzing X positions
-  // Collect all unique X positions
-  const xPositions = new Set<number>();
-  rows.forEach(row => {
-    row.items.forEach(item => {
-      // Round X position to nearest 0.01 to group similar columns
-      const roundedX = Math.round(item.x * 100) / 100;
-      xPositions.add(roundedX);
-    });
-  });
-  
-  // Sort X positions
-  const sortedXPositions = Array.from(xPositions).sort((a, b) => a - b);
-  
-  // If we have many distinct X positions, it might be a table
-  // Otherwise, treat as simple text
-  const isLikelyTable = sortedXPositions.length >= 3 && rows.length >= 2;
-  
-  if (isLikelyTable) {
-    // Build table structure
-    const table: string[][] = [];
-    
-    for (const row of rows) {
-      // Sort items in row by X position
-      row.items.sort((a, b) => a.x - b.x);
-      
-      // Create row array with cells
-      const tableRow: string[] = [];
-      let currentColIndex = 0;
-      
-      for (const xPos of sortedXPositions) {
-        // Find items in this column (within tolerance)
-        const columnItems = row.items.filter(item => {
-          const roundedX = Math.round(item.x * 100) / 100;
-          return Math.abs(roundedX - xPos) < 0.02;
-        });
-        
-        if (columnItems.length > 0) {
-          // Combine items in this column
-          const cellText = columnItems.map(item => item.text).join(' ').trim();
-          tableRow.push(cellText);
-        } else {
-          // Empty cell
-          tableRow.push('');
-        }
-        currentColIndex++;
-      }
-      
-      // Only add row if it has some content
-      if (tableRow.some(cell => cell.trim() !== '')) {
-        table.push(tableRow);
-      }
-    }
-    
-    return table.length > 0 ? table : [['No table structure detected']];
-  } else {
-    // Simple line-by-line format
-    return rows.map(row => {
-      row.items.sort((a, b) => a.x - b.x);
-      return [row.items.map(item => item.text).join(' ')];
-    });
-  }
-}
-
-/**
- * Convert PDF to CSV format
- * Returns array of CSV strings (one per page) or single combined CSV
- */
-export async function pdfToCsv(
-  file: File,
-  options: PdfToCsvOptions = {}
-): Promise<Array<{ bytes: Uint8Array; filename: string }>> {
-  const { 
-    pageRange, 
-    detectTables = true,
+export async function pdfToCsv(file: File, options: PdfToCsvOptions = {}): Promise<CsvFile[]> {
+  const {
+    pageRange,
     delimiter = ',',
     quoteChar = '"',
-    separateFiles = false
+    separateFiles = false,
+    bom = true,
+    neutralizeFormulas = true,
   } = options;
+  if (!delimiter || delimiter === quoteChar) throw new Error('The CSV delimiter and quote character must differ.');
 
-  // Load PDF document
-  const pdfDoc = await loadPdfDocument(file);
-  const totalPages = pdfDoc.numPages;
-
-  // Parse page range
-  let pagesToConvert: number[] = [];
-  
-  if (!pageRange || pageRange.trim() === '' || pageRange.toLowerCase() === 'all') {
-    // Convert all pages
-    pagesToConvert = Array.from({ length: totalPages }, (_, i) => i + 1);
-  } else {
-    // Parse page range (e.g., "1-5", "1,3,5", "1-3,5,7-9")
-    const parts = pageRange.split(',');
-    for (const part of parts) {
-      const trimmed = part.trim();
-      if (trimmed.includes('-')) {
-        // Range (e.g., "1-5")
-        const [start, end] = trimmed.split('-').map(s => parseInt(s.trim(), 10));
-        if (!isNaN(start) && !isNaN(end)) {
-          const rangeStart = Math.max(1, Math.min(start, totalPages));
-          const rangeEnd = Math.max(1, Math.min(end, totalPages));
-          for (let i = rangeStart; i <= rangeEnd; i++) {
-            if (!pagesToConvert.includes(i)) {
-              pagesToConvert.push(i);
-            }
-          }
-        }
-      } else {
-        // Single page
-        const pageNum = parseInt(trimmed, 10);
-        if (!isNaN(pageNum) && pageNum >= 1 && pageNum <= totalPages) {
-          if (!pagesToConvert.includes(pageNum)) {
-            pagesToConvert.push(pageNum);
-          }
-        }
-      }
-    }
-    // Sort pages
-    pagesToConvert.sort((a, b) => a - b);
-  }
-
-  if (pagesToConvert.length === 0) {
-    throw new Error('No valid pages to convert');
-  }
-
-  // Extract text from all pages
-  const allTables: Array<{ page: number; table: string[][] }> = [];
-  
-  for (const pageNumber of pagesToConvert) {
-    const extractedTexts = await extractTextFromPage(pdfDoc, pageNumber);
-    
-    if (extractedTexts.length === 0) {
-      // Empty page - add empty table
-      allTables.push({ page: pageNumber, table: [['']] });
-      continue;
-    }
-
-    if (detectTables) {
-      // Try to detect tables by grouping text by Y position (rows) and X position (columns)
-      const table = detectTableStructure(extractedTexts);
-      allTables.push({ page: pageNumber, table });
-    } else {
-      // Simple line-by-line extraction
-      const lines = groupTextByLines(extractedTexts);
-      const table: string[][] = lines.map(line => [line]);
-      allTables.push({ page: pageNumber, table });
-    }
-  }
-
-  // Convert tables to CSV
-  const results: Array<{ bytes: Uint8Array; filename: string }> = [];
+  const tables = await extractTables(file, pageRange);
   const baseName = file.name.replace(/\.pdf$/i, '');
+  const encode = (csv: string) => new TextEncoder().encode((bom ? UTF8_BOM : '') + csv);
 
   if (separateFiles) {
-    // Create separate CSV for each page
-    for (const { page, table } of allTables) {
-      const csv = tableToCsv(table, delimiter, quoteChar);
-      const bytes = new TextEncoder().encode(csv);
-      results.push({
-        bytes,
-        filename: `${baseName}_page_${page}.csv`,
-      });
-    }
-  } else {
-    // Combine all pages into single CSV
-    // Add page header if multiple pages
-    const combinedTable: string[][] = [];
-    
-    for (let i = 0; i < allTables.length; i++) {
-      const { page, table } = allTables[i];
-      
-      // Add page separator if multiple pages
-      if (allTables.length > 1 && i > 0) {
-        combinedTable.push([`Page ${page}`]);
-      } else if (allTables.length > 1) {
-        combinedTable.push([`Page ${page}`]);
-      }
-      
-      // Add table rows
-      combinedTable.push(...table);
-      
-      // Add empty row between pages (except last)
-      if (i < allTables.length - 1) {
-        combinedTable.push([]);
-      }
-    }
-    
-    const csv = tableToCsv(combinedTable, delimiter, quoteChar);
-    const bytes = new TextEncoder().encode(csv);
-    results.push({
-      bytes,
-      filename: `${baseName}.csv`,
-    });
+    return tables.map(({ page, rows }) => ({
+      bytes: encode(tableToCsv(rows, delimiter, quoteChar, neutralizeFormulas)),
+      filename: `${baseName}_page_${page}.csv`,
+    }));
   }
 
-  // If no tables were found, add a message
-  if (results.length === 0 || results.every(r => {
-    const text = new TextDecoder().decode(r.bytes);
-    return text.trim() === '';
-  })) {
-    const message = 'No table data found in PDF. This PDF may contain only images or scanned content. Try using OCR to extract text first.';
-    results.push({
-      bytes: new TextEncoder().encode(message),
-      filename: `${baseName}.csv`,
-    });
-  }
-
-  return results;
+  const combined: string[][] = [];
+  tables.forEach(({ page, rows }, i) => {
+    if (tables.length > 1) combined.push([`Page ${page}`]);
+    combined.push(...rows);
+    if (i < tables.length - 1) combined.push([]);
+  });
+  return [{ bytes: encode(tableToCsv(combined, delimiter, quoteChar, neutralizeFormulas)), filename: `${baseName}.csv` }];
 }
 
 /**
@@ -341,41 +134,24 @@ export function downloadCsv(csvBytes: Uint8Array, filename: string): void {
 /**
  * Download multiple CSV files as ZIP
  */
-export async function downloadCsvFiles(
-  csvFiles: Array<{ bytes: Uint8Array; filename: string }>,
-  zipFilename: string = 'csv_files.zip'
-): Promise<void> {
+export async function downloadCsvFiles(csvFiles: CsvFile[], zipFilename: string = 'csv_files.zip'): Promise<void> {
   if (csvFiles.length === 0) {
     throw new Error('No CSV files to download');
   }
 
   if (csvFiles.length === 1) {
-    // Single file - download directly
     downloadCsv(csvFiles[0].bytes, csvFiles[0].filename);
     return;
   }
 
-  // Multiple files - use JSZip to create ZIP
-  let JSZip: any;
-  try {
-    const jszipModule = await import('jszip');
-    JSZip = jszipModule.default || jszipModule;
-  } catch (err) {
-    // Fallback: download first file if JSZip not available
-    console.warn('JSZip not available, downloading first CSV file only');
-    downloadCsv(csvFiles[0].bytes, csvFiles[0].filename);
-    return;
-  }
-
+  const jszipModule = await import('jszip');
+  const JSZip = jszipModule.default || jszipModule;
   const zip = new JSZip();
-
-  // Add each CSV file to ZIP
   csvFiles.forEach(({ bytes, filename }) => {
     const csvFilename = filename.endsWith('.csv') ? filename : `${filename}.csv`;
     zip.file(csvFilename, bytes);
   });
 
-  // Generate ZIP file
   const zipBlob = await zip.generateAsync({ type: 'blob' });
   const url = URL.createObjectURL(zipBlob);
   const link = document.createElement('a');

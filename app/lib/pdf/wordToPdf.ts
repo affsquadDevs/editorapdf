@@ -1,9 +1,24 @@
-import { PDFDocument, rgb } from 'pdf-lib';
+import {
+  parseHtmlToBlocks,
+  renderFlowToPdf,
+  flowHasContent,
+  ConvertToPdfError,
+  type FlowOrientation,
+  type FlowPageSize,
+} from './htmlFlowLayout';
 
 export interface WordToPdfOptions {
-  preserveFormatting?: boolean;
-  pageSize?: 'A4' | 'Letter' | 'Legal';
-  orientation?: 'portrait' | 'landscape';
+  pageSize?: FlowPageSize;
+  orientation?: FlowOrientation;
+}
+
+export interface WordToPdfReport {
+  bytes: Uint8Array;
+  pageCount: number;
+  /** Distinct characters no available font could draw (replaced with "?"). */
+  missingCharacters: string[];
+  /** Pictures in formats pdf-lib cannot embed (EMF/WMF/TIFF...) that were left out. */
+  skippedImages: number;
 }
 
 /**
@@ -14,11 +29,11 @@ function isValidDocx(arrayBuffer: ArrayBuffer): boolean {
   // DOCX files start with ZIP signature: PK\x03\x04 (most common) or PK\x05\x06 (empty archive)
   // Also check for PK\x07\x08 (spanned archive) and PK\x30\x30 (data descriptor)
   if (bytes.length < 4) return false;
-  
+
   // Standard ZIP signatures
   const isZip = bytes[0] === 0x50 && bytes[1] === 0x4B; // "PK"
   if (!isZip) return false;
-  
+
   // Check for various ZIP local file header signatures
   const zipSignatures = [
     [0x03, 0x04], // Local file header
@@ -26,7 +41,7 @@ function isValidDocx(arrayBuffer: ArrayBuffer): boolean {
     [0x07, 0x08], // Spanned archive
     [0x30, 0x30], // Data descriptor
   ];
-  
+
   return zipSignatures.some(sig => bytes[2] === sig[0] && bytes[3] === sig[1]);
 }
 
@@ -37,163 +52,91 @@ function isOldDocFormat(arrayBuffer: ArrayBuffer): boolean {
   const bytes = new Uint8Array(arrayBuffer);
   // Old DOC files start with OLE2 signature: D0 CF 11 E0 A1 B1 1A E1
   if (bytes.length < 8) return false;
-  return bytes[0] === 0xD0 && bytes[1] === 0xCF && 
+  return bytes[0] === 0xD0 && bytes[1] === 0xCF &&
          bytes[2] === 0x11 && bytes[3] === 0xE0 &&
          bytes[4] === 0xA1 && bytes[5] === 0xB1 &&
          bytes[6] === 0x1A && bytes[7] === 0xE1;
 }
 
 /**
- * Convert Word (DOCX) to PDF
- * Note: Only DOCX format is supported. Old DOC format is not supported.
+ * Convert Word (DOCX) to PDF: mammoth turns the document into HTML (headings, paragraphs, lists,
+ * tables, bold/italic/underline, links, pictures as data: URIs) and ./htmlFlowLayout paginates it.
+ * Only DOCX is supported - mammoth cannot read the legacy binary .doc format at all.
  */
-export async function wordToPdf(
-  file: File,
-  options: WordToPdfOptions = {}
-): Promise<Uint8Array> {
-  const {
-    preserveFormatting = true,
-    pageSize = 'A4',
-    orientation = 'portrait',
-  } = options;
+export async function wordToPdfWithReport(file: File, options: WordToPdfOptions = {}): Promise<WordToPdfReport> {
+  const { pageSize = 'A4', orientation = 'portrait' } = options;
 
-  // Validate file type by extension
+  // Drag & drop ignores the input's accept list, so a .doc still arrives here and gets a clear answer.
   const fileName = file.name.toLowerCase();
   const isDocx = fileName.endsWith('.docx');
   const isDoc = fileName.endsWith('.doc');
-  
   if (!isDocx && !isDoc) {
-    throw new Error('Unsupported file format. Please upload a .doc or .docx file.');
+    throw new ConvertToPdfError('DOCX_UNSUPPORTED_FORMAT', 'Unsupported file format. Please upload a .docx file.');
   }
 
-  // Read Word document
   const arrayBuffer = await file.arrayBuffer();
-  
-  // Validate file format by content
+
   if (isOldDocFormat(arrayBuffer)) {
-    throw new Error('Old DOC format (.doc) is not supported. Please convert your document to DOCX format first, or use Microsoft Word to save it as DOCX.');
-  }
-  
-  // Check if file is valid DOCX (ZIP format)
-  if (!isValidDocx(arrayBuffer)) {
-    // Get first few bytes for better error message
-    const bytes = new Uint8Array(arrayBuffer.slice(0, 8));
-    const hexSignature = Array.from(bytes).map(b => `\\x${b.toString(16).padStart(2, '0')}`).join('');
-    throw new Error(`Invalid or corrupted DOCX file. The file does not appear to be a valid Word document. Expected ZIP signature (PK), but found: ${hexSignature}. Please ensure you are uploading a valid .docx file.`);
+    throw new ConvertToPdfError(
+      'DOC_LEGACY',
+      'Old DOC format (.doc) is not supported. Please convert your document to DOCX format first, or use Microsoft Word to save it as DOCX.',
+    );
   }
 
-  // Try to import mammoth
+  if (!isValidDocx(arrayBuffer)) {
+    throw new ConvertToPdfError(
+      'DOCX_INVALID',
+      'Invalid or corrupted DOCX file. The file does not appear to be a valid Word document. Please ensure you are uploading a valid .docx file.',
+    );
+  }
+
   let mammoth: any;
   try {
     mammoth = await import('mammoth');
   } catch (err) {
-    throw new Error('mammoth library is not installed. Please run: npm install mammoth');
+    throw new ConvertToPdfError('DOCX_ENGINE_UNAVAILABLE', 'The Word engine could not be loaded. Check your connection, reload the page and try again.');
   }
 
+  let html: string;
   try {
-    // Convert DOCX to HTML
-    const result = await mammoth.convertToHtml({ arrayBuffer });
-    const html = result.value;
-    
-    // Check for warnings
-    if (result.messages && result.messages.length > 0) {
-      console.warn('Conversion warnings:', result.messages);
-    }
-
-    // Create PDF from HTML content
-    const pdfDoc = await PDFDocument.create();
-
-  // Page dimensions
-  const pageDimensions: { [key: string]: { width: number; height: number } } = {
-    A4: { width: 595, height: 842 },
-    Letter: { width: 612, height: 792 },
-    Legal: { width: 612, height: 1008 },
-  };
-
-  const dimensions = pageDimensions[pageSize];
-  if (orientation === 'landscape') {
-    [dimensions.width, dimensions.height] = [dimensions.height, dimensions.width];
-  }
-
-  const page = pdfDoc.addPage([dimensions.width, dimensions.height]);
-
-  // Extract text from HTML (simplified)
-  const textContent = html
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  // Add text to PDF
-  const fontSize = 12;
-  const lineHeight = fontSize * 1.2;
-  const margin = 50;
-  const maxWidth = dimensions.width - margin * 2;
-  const maxHeight = dimensions.height - margin * 2;
-  
-  const words = textContent.split(' ');
-  let currentPage = page;
-  let y = dimensions.height - margin;
-  let currentLine = '';
-
-  for (const word of words) {
-    const testLine = currentLine ? `${currentLine} ${word}` : word;
-    const estimatedWidth = testLine.length * fontSize * 0.6;
-
-    if (estimatedWidth > maxWidth && currentLine) {
-      currentPage.drawText(currentLine, {
-        x: margin,
-        y: y,
-        size: fontSize,
-        color: rgb(0, 0, 0),
-      });
-
-      y -= lineHeight;
-      currentLine = word;
-
-      if (y < margin) {
-        currentPage = pdfDoc.addPage([dimensions.width, dimensions.height]);
-        y = dimensions.height - margin;
-      }
-    } else {
-      currentLine = testLine;
-    }
-  }
-
-  if (currentLine) {
-    currentPage.drawText(currentLine, {
-      x: margin,
-      y: y,
-      size: fontSize,
-      color: rgb(0, 0, 0),
-    });
-  }
-
-  return await pdfDoc.save();
+    // Underline is ignored by mammoth's default style map; pictures become data: URIs by default.
+    const result = await mammoth.convertToHtml({ arrayBuffer }, { styleMap: ['u => u'] });
+    html = String(result.value ?? '');
   } catch (err: any) {
-    // Handle mammoth-specific errors
-    const errorMessage = err?.message || String(err) || 'Unknown error';
-    
-    // Check for various mammoth error patterns
-    if (errorMessage.includes('Corrupted zip') || 
-        errorMessage.includes('unexpected signature') ||
-        errorMessage.includes('bug: unexpected signature') ||
-        errorMessage.includes('not a zip file') ||
-        errorMessage.includes('Expected') && errorMessage.includes('signature')) {
-      throw new Error('Invalid DOCX file format. The file may be corrupted, in an unsupported format, or not a valid Word document. Please ensure you are uploading a valid .docx file created with Microsoft Word or compatible software.');
+    const errorMessage: string = err?.message || String(err) || 'Unknown error';
+    if (
+      errorMessage.includes('Corrupted zip') ||
+      errorMessage.includes('unexpected signature') ||
+      errorMessage.includes('not a zip file') ||
+      errorMessage.includes('Could not find') ||
+      errorMessage.includes('End of data reached') ||
+      (errorMessage.includes('Expected') && errorMessage.includes('signature'))
+    ) {
+      throw new ConvertToPdfError(
+        'DOCX_INVALID',
+        'Invalid DOCX file format. The file may be corrupted, in an unsupported format, or not a valid Word document. Please ensure you are uploading a valid .docx file created with Microsoft Word or compatible software.',
+      );
     }
-    
-    // Re-throw our custom errors as-is
-    if (err instanceof Error && (
-      err.message.includes('Old DOC format') ||
-      err.message.includes('Invalid or corrupted DOCX') ||
-      err.message.includes('Unsupported file format')
-    )) {
-      throw err;
-    }
-    
-    // For other errors, provide a user-friendly message
-    throw new Error(`Failed to convert Word document to PDF: ${errorMessage}`);
+    throw new ConvertToPdfError('DOCX_CONVERT_FAILED', `Failed to convert Word document to PDF: ${errorMessage}`);
   }
+
+  const blocks = parseHtmlToBlocks(html);
+  if (!flowHasContent(blocks)) {
+    throw new ConvertToPdfError('DOCX_NO_CONTENT', 'The document contains no text or pictures to convert.');
+  }
+
+  const report = await renderFlowToPdf(blocks, { pageSize, orientation, margin: 56, fontSize: 11 });
+  return {
+    bytes: report.bytes,
+    pageCount: report.pageCount,
+    missingCharacters: report.missingCharacters,
+    skippedImages: report.skippedImages,
+  };
+}
+
+/** Convert Word (DOCX) to PDF (bytes only; see `wordToPdfWithReport` for warnings). */
+export async function wordToPdf(file: File, options: WordToPdfOptions = {}): Promise<Uint8Array> {
+  return (await wordToPdfWithReport(file, options)).bytes;
 }
 
 /**

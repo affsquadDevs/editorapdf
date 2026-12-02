@@ -5,7 +5,14 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { loadPdfDocument, renderPageToDataUrl } from '../lib/pdf/pdfRender';
 import { useAppTranslations } from '../i18n/TranslationProvider';
 import { MM_TO_PT } from '../lib/pdf/pdfUnits';
-import { renderBarcodeToPngBytes, type BarcodeFormat } from '../lib/pdf/addBarcode';
+import { makePageView, normalizedToView } from '../lib/pdf/pageGeometry';
+import { clampCodeRect } from '../lib/pdf/addQrCode';
+import {
+  barcodeDrawSize,
+  barcodeErrorMessage,
+  renderBarcodeToPngBytes,
+  type BarcodeFormat,
+} from '../lib/pdf/addBarcode';
 
 function getDisplayArea(img: HTMLImageElement, rect: DOMRect) {
   if (!img.naturalWidth || !img.naturalHeight) {
@@ -78,7 +85,9 @@ export default function BarcodePreview({
       if (!barcodeData.trim()) return;
       try {
         const px = Math.max(40, Math.min(200, Math.round(heightMm * 4)));
-        const bytes = await renderBarcodeToPngBytes(barcodeData.trim(), barcodeFormat, px);
+        // Same bitmap aspect as addBarcode so the box shows exactly what gets drawn.
+        const drawn = barcodeDrawSize(barcodeFormat, widthMm, heightMm);
+        const bytes = await renderBarcodeToPngBytes(barcodeData.trim(), barcodeFormat, px, drawn.width / drawn.height);
         if (cancelled) return;
         const blob = new Blob([bytes as BlobPart], { type: 'image/png' });
         const url = URL.createObjectURL(blob);
@@ -86,7 +95,7 @@ export default function BarcodePreview({
         setBarcodeUrl(url);
       } catch (e) {
         if (!cancelled) {
-          setBarcodeError(e instanceof Error ? e.message : 'Invalid barcode');
+          setBarcodeError(barcodeErrorMessage(e, tr, tr('tools.barcode.invalidData', 'Invalid barcode')));
         }
       }
     };
@@ -98,7 +107,8 @@ export default function BarcodePreview({
         barcodeUrlRef.current = null;
       }
     };
-  }, [barcodeData, barcodeFormat, heightMm]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tr is a stable wrapper around t
+  }, [barcodeData, barcodeFormat, widthMm, heightMm]);
 
   useEffect(() => {
     let cancelled = false;
@@ -115,6 +125,7 @@ export default function BarcodePreview({
           onPreviewPageChange(pageNum);
         }
         const page = await pdfDoc.getPage(pageNum);
+        if (cancelled) return;
         const viewport = page.getViewport({ scale: 1 });
         setPdfPageSize({ width: viewport.width, height: viewport.height });
         const maxWidth = 900;
@@ -124,7 +135,7 @@ export default function BarcodePreview({
         if (!cancelled) setPageImage(dataUrl);
       } catch (e) {
         if (!cancelled) {
-          setLoadError(e instanceof Error ? e.message : 'Failed to load PDF');
+          setLoadError(tr('tools.barcode.loadError', 'Failed to load PDF'));
           setPageImage(null);
           setPdfPageSize(null);
           setRenderScale(null);
@@ -134,6 +145,10 @@ export default function BarcodePreview({
       }
     };
     load();
+    // Without this cleanup a slow earlier page render would overwrite the page the user flipped to.
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pdfFile, previewPage]);
 
@@ -145,25 +160,22 @@ export default function BarcodePreview({
     }
     const rect = img.getBoundingClientRect();
     const display = getDisplayArea(img, rect);
-    const pdfX = position.x * pdfPageSize.width;
-    const pdfY = position.y * pdfPageSize.height;
-    const renderedX = pdfX * renderScale;
-    const renderedY = pdfY * renderScale;
+    // pdfPageSize is the pdf.js viewport at scale 1 = the displayed page in points, so the same
+    // drawn size (square for QR) and clamp as addBarcode give preview == output.
+    const view = makePageView({ x: 0, y: 0, width: pdfPageSize.width, height: pdfPageSize.height }, 0);
+    const drawn = barcodeDrawSize(barcodeFormat, widthMm * MM_TO_PT, heightMm * MM_TO_PT);
+    const box = clampCodeRect(view, normalizedToView(view, position.x, position.y), drawn.width, drawn.height);
     const rw = display.width / img.naturalWidth;
     const rh = display.height / img.naturalHeight;
-    const centerX = display.offsetX + renderedX * rw;
-    const centerY = display.offsetY + renderedY * rh;
-    const wPt = widthMm * MM_TO_PT;
-    const hPt = heightMm * MM_TO_PT;
-    const wDisp = wPt * renderScale * rw;
-    const hDisp = hPt * renderScale * rh;
+    const wDisp = drawn.width * renderScale * rw;
+    const hDisp = drawn.height * renderScale * rh;
     setOverlayPx({
-      left: centerX - wDisp / 2,
-      top: centerY - hDisp / 2,
-      width: Math.max(32, wDisp),
+      left: display.offsetX + box.x * renderScale * rw,
+      top: display.offsetY + box.y * renderScale * rh,
+      width: Math.max(barcodeFormat === 'QR' ? 20 : 32, wDisp),
       height: Math.max(20, hDisp),
     });
-  }, [position, pdfPageSize, renderScale, widthMm, heightMm]);
+  }, [position, pdfPageSize, renderScale, widthMm, heightMm, barcodeFormat]);
 
   useEffect(() => {
     normalizedToOverlay();
@@ -252,7 +264,7 @@ export default function BarcodePreview({
               className="p-1 rounded-lg hover:bg-surface-700/50 text-surface-400 disabled:opacity-40"
               disabled={previewPage <= 1}
               onClick={() => onPreviewPageChange(Math.max(1, previewPage - 1))}
-              aria-label="Previous page"
+              aria-label={tr('tools.barcode.prevPage', 'Previous page')}
             >
               <ChevronLeft size={18} />
             </button>
@@ -264,7 +276,7 @@ export default function BarcodePreview({
               className="p-1 rounded-lg hover:bg-surface-700/50 text-surface-400 disabled:opacity-40"
               disabled={previewPage >= totalPages}
               onClick={() => onPreviewPageChange(Math.min(totalPages, previewPage + 1))}
-              aria-label="Next page"
+              aria-label={tr('tools.barcode.nextPage', 'Next page')}
             >
               <ChevronRight size={18} />
             </button>
@@ -290,7 +302,7 @@ export default function BarcodePreview({
             />
             {barcodeUrl && overlayPx && !barcodeError && (
               <div
-                className="absolute border-2 border-primary-400/90 rounded-md shadow-lg cursor-move touch-none bg-white/95 flex items-center justify-center overflow-hidden"
+                className="absolute ring-2 ring-primary-400/90 rounded-md shadow-lg cursor-move touch-none bg-white/95 overflow-hidden"
                 style={{
                   left: overlayPx.left,
                   top: overlayPx.top,
@@ -300,7 +312,8 @@ export default function BarcodePreview({
                 onPointerDown={startDrag}
                 role="presentation"
               >
-                <img src={barcodeUrl} alt="" className="max-w-full max-h-full object-contain pointer-events-none" draggable={false} />
+                {/* The output stretches the bitmap to the box (its aspect already matches), so fill here too. */}
+                <img src={barcodeUrl} alt="" className="w-full h-full object-fill pointer-events-none" draggable={false} />
                 <button
                   type="button"
                   className="absolute -right-1 -bottom-1 w-4 h-4 bg-primary-500 border-2 border-surface-900 rounded-sm cursor-nwse-resize shadow"

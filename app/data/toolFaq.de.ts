@@ -283,4 +283,34 @@ export const toolFaqDe: Record<string, FAQItem[]> = {
     { question: "Warum sollte ich Dateien einbetten, statt sie separat zu senden?", answer: "Alles in einer PDF zu bündeln hält zusammengehörige Materialien organisiert und stellt sicher, dass unterstützende Dateien beim Versand nicht verloren gehen. Das ist nützlich, um eine Tabelle mit einem Finanzbericht zu kombinieren, Beweismittel an eine juristische Einreichung anzuhängen oder Quelldaten zusammen mit einer Forschungsarbeit zu versenden." },
     { question: "Ist es kostenlos und bleiben meine Dateien privat?", answer: "Ja in beiden Punkten. Das Einbetten geschieht lokal in Ihrem Browser, ohne Upload auf einen Server, sodass vertrauliche Falldateien und Datensätze auf Ihrem Gerät bleiben. Das Tool ist kostenlos nutzbar, ohne Anmeldung, Login oder Wasserzeichen." },
   ],
+  "pdf-to-pptx": [
+    { question: "Wie funktioniert die Umwandlung von PDF in PowerPoint?", answer: "Jede PDF-Seite wird als hochauflösendes Bild gerendert und auf eine eigene Folie gelegt, sodass die Präsentation genau wie das Originaldokument aussieht. Die Foliengröße folgt den Seitenproportionen, Hoch- und Querformatseiten werden also nicht verzerrt." },
+    { question: "Kann ich nur bestimmte Seiten umwandeln?", answer: "Ja. Geben Sie vor der Umwandlung einen Seitenbereich wie 1-3 oder eine Liste wie 2,5,8 ein. Bleibt das Feld leer, wird das ganze Dokument in eine PPTX-Datei umgewandelt." },
+    { question: "Wird meine PDF auf einen Server hochgeladen?", answer: "Nein. Die Umwandlung läuft vollständig in Ihrem Browser, das Dokument verlässt Ihr Gerät also nie. Das Werkzeug ist kostenlos und erfordert kein Konto." },
+  ],
+  "html-to-pdf": [
+    { question: "Welche HTML-Dateien kann ich umwandeln?", answer: "Laden Sie eine auf Ihrem Gerät gespeicherte .html- oder .htm-Datei hoch. Der Seiteninhalt wird auf PDF-Seiten gesetzt, damit er ohne Browser geteilt oder gedruckt werden kann." },
+    { question: "Kann ich eine Webseite per URL umwandeln?", answer: "Nicht mit diesem Werkzeug: Es arbeitet offline in Ihrem Browser und kann keine anderen Websites abrufen. Speichern Sie die Seite zuerst als HTML-Datei (Strg/Cmd+S im Browser) und laden Sie dann diese Datei hoch." },
+    { question: "Ist die Umwandlung privat und kostenlos?", answer: "Ja. Alles läuft lokal in Ihrem Browser, die Datei wird nie hochgeladen, und es gibt weder Registrierung noch Wasserzeichen." },
+  ],
+  "word-to-pdf": [
+    { question: "Welche Word-Formate werden unterstützt?", answer: "Laden Sie ein .docx-Dokument (Word 2007 oder neuer) hoch. Text, Überschriften, Listen und Grundformatierung werden auf PDF-Seiten gesetzt, die sich in jedem PDF-Reader öffnen lassen." },
+    { question: "Bleibt meine Formatierung erhalten?", answer: "Absätze, Überschriften, fetter und kursiver Text, Listen und Tabellen bleiben erhalten. Sehr komplexe Layouts, eigene Schriften oder eingebettete Objekte können etwas anders aussehen als in Word." },
+    { question: "Wird mein Dokument irgendwohin hochgeladen?", answer: "Nein. Die Umwandlung läuft in Ihrem Browser, das Dokument bleibt also auf Ihrem Gerät. Das Werkzeug ist kostenlos, ohne Konto und ohne Wasserzeichen." },
+  ],
+  "excel-to-pdf": [
+    { question: "Welche Tabellenformate kann ich umwandeln?", answer: "Laden Sie eine .xlsx-Arbeitsmappe (Excel 2007 oder neuer) hoch. Jedes Blatt wird als Tabelle auf PDF-Seiten gesetzt, damit die Daten ohne Excel geteilt oder gedruckt werden können." },
+    { question: "Was passiert mit Arbeitsmappen mit mehreren Blättern?", answer: "Jedes Blatt wird der Reihe nach umgewandelt und beginnt mit dem Blattnamen als Überschrift auf einer neuen Seite. Breite Tabellen werden auf mehrere Seiten verteilt, sodass keine Spalte verloren geht." },
+    { question: "Ist die Umwandlung privat?", answer: "Ja. Die Arbeitsmappe wird lokal in Ihrem Browser verarbeitet und nie hochgeladen, Finanz- oder persönliche Daten bleiben also auf Ihrem Gerät. Das Werkzeug ist kostenlos und erfordert kein Konto." },
+  ],
+  "metadata": [
+    { question: "Welche Metadatenfelder kann ich bearbeiten?", answer: "Titel, Autor, Thema, Stichwörter, Ersteller und Produzent. Die aktuellen Werte werden nach dem Hochladen angezeigt, sodass Sie jedes Feld vor dem Speichern korrigieren oder leeren können." },
+    { question: "Ändert das Bearbeiten der Metadaten den Seiteninhalt?", answer: "Nein. Nur das Dokumentinformations-Wörterbuch wird aktualisiert; Seiten, Text und Bilder bleiben genau so, wie sie waren." },
+    { question: "Wird meine Datei zum Bearbeiten der Metadaten hochgeladen?", answer: "Nein. Die Datei wird lokal in Ihrem Browser gelesen und neu geschrieben, es verlässt also nichts Ihr Gerät. Das Werkzeug ist kostenlos und erfordert kein Konto." },
+  ],
+  "ocr": [
+    { question: "Was macht OCR mit meiner gescannten PDF?", answer: "Es erkennt den gedruckten Text auf jeder gescannten Seite und legt eine unsichtbare, markierbare Textebene über das Originalbild. So wird das Dokument durchsuchbar und kopierbar, sieht aber genau gleich aus." },
+    { question: "Welche Sprachen werden unterstützt?", answer: "Wählen Sie vor dem OCR-Lauf die Erkennungssprache; Sprachen mit lateinischer Schrift wie Englisch, Deutsch, Französisch, Spanisch und Italienisch liefern die besten Ergebnisse. Wählen Sie die zum Dokument passende Sprache für genauen Text." },
+    { question: "Läuft OCR auf einem Server?", answer: "Nein. Die Erkennung läuft in Ihrem Browser auf Ihrem eigenen Gerät, gescannte Verträge oder Akten werden also nie hochgeladen. Bei langen Dokumenten kann es je nach Computer etwas dauern." },
+  ],
 };

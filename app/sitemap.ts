@@ -1,5 +1,6 @@
 import { MetadataRoute } from 'next'
 import { MIGRATED_BLOG_SLUGS } from './data/blog/migrated'
+import { toolsMeta } from './data/toolsMeta'
 
 const baseUrl = 'https://editorapdf.com'
 const defaultLocale = 'en'
@@ -14,22 +15,9 @@ const altLanguages = (path: string): Record<string, string> => ({
   ...Object.fromEntries(locales.map((locale) => [locale, `${baseUrl}/${locale}${path}`])),
 })
 
-const tools = [
-  // Organize & Pages
-  'merge', 'split', 'delete-pages', 'extract-pages', 'reorder', 'rotate',
-  'insert-blank', 'duplicate-pages', 'reverse-order', 'split-by-size', 'split-by-bookmarks',
-  // Security & Protection
-  'sign', 'redact', 'remove-hidden-data', 'certificate',
-  // Convert
-  'pdf-to-images', 'images-to-pdf', 'pdf-to-word', 'pdf-to-excel', 'pdf-to-text',
-  'pdf-to-csv', 'pdf-to-html', 'pdf-to-markdown',
-  // Edit & Enhance
-  'compress', 'add-watermark', 'page-numbers', 'crop', 'resize',
-  'grayscale', 'invert-colors', 'flatten', 'remove-annotations',
-  // Content & Media
-  'extract-images', 'remove-images', 'optimize-images', 'add-qr-code',
-  'add-barcode', 'add-bookmarks', 'add-hyperlinks', 'add-attachments',
-]
+// Derived from toolsMeta (the list behind generateStaticParams), so the sitemap can never
+// advertise a tool page that answers 404 or miss one that exists.
+const tools = Object.keys(toolsMeta)
 
 // Blog posts. Derived from MIGRATED_BLOG_SLUGS so the sitemap can never drift behind the
 // posts again — every post that has a locale-aware route is included automatically. (All

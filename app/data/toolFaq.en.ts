@@ -283,4 +283,34 @@ export const toolFaqEn: Record<string, FAQItem[]> = {
     { question: "Why would I embed files instead of sending them separately?", answer: "Bundling everything into one PDF keeps related materials organized and ensures supporting files don't get lost in transit. It's useful for pairing a spreadsheet with a financial report, attaching evidence to a legal filing, or shipping source data alongside a research paper." },
     { question: "Is it free and are my files kept private?", answer: "Yes on both counts. Embedding happens locally in your browser with no upload to any server, so confidential case files and datasets stay on your device. The tool is free to use with no signup, login, or watermarks." },
   ],
+  "pdf-to-pptx": [
+    { question: "How does PDF to PowerPoint conversion work?", answer: "Each PDF page is rendered as a high-resolution image and placed on its own slide, so the deck looks exactly like the original document. The slide size follows the page proportions, so portrait and landscape pages are not stretched." },
+    { question: "Can I convert only some pages?", answer: "Yes. Enter a page range such as 1-3 or a list like 2,5,8 before converting. Leaving the field empty converts the whole document into one PPTX file." },
+    { question: "Is my PDF uploaded to a server?", answer: "No. The conversion runs entirely in your browser, so the document never leaves your device. The tool is free and does not require an account." },
+  ],
+  "html-to-pdf": [
+    { question: "Which HTML files can I convert?", answer: "Upload a .html or .htm file saved on your device. The page content is laid out on PDF pages so it can be shared or printed without a browser." },
+    { question: "Can I convert a live web page by URL?", answer: "Not from this tool: it works offline in your browser and cannot fetch other websites. Save the page as an HTML file first (Ctrl/Cmd+S in your browser), then upload that file." },
+    { question: "Is the conversion private and free?", answer: "Yes. Everything runs locally in your browser, the file is never uploaded, and there is no signup or watermark." },
+  ],
+  "word-to-pdf": [
+    { question: "Which Word formats are supported?", answer: "Upload a .docx document (Word 2007 or later). Text, headings, lists and basic formatting are laid out on PDF pages that open in any PDF reader." },
+    { question: "Will my formatting be preserved?", answer: "Paragraphs, headings, bold and italic text, lists and tables are kept. Very complex layouts, custom fonts or embedded objects may look slightly different from Word." },
+    { question: "Is my document uploaded anywhere?", answer: "No. The conversion runs in your browser, so the document stays on your device. The tool is free, with no account or watermark." },
+  ],
+  "excel-to-pdf": [
+    { question: "Which spreadsheet formats can I convert?", answer: "Upload an .xlsx workbook (Excel 2007 or later). Every sheet is laid out as a table on PDF pages so the data can be shared or printed without Excel." },
+    { question: "What happens to workbooks with several sheets?", answer: "Each sheet is converted in order and starts on a new page, with the sheet name as a heading. Wide tables are split across pages so no columns are lost." },
+    { question: "Is the conversion private?", answer: "Yes. The workbook is processed locally in your browser and never uploaded, so financial or personal data stays on your device. The tool is free and needs no account." },
+  ],
+  "metadata": [
+    { question: "Which metadata fields can I edit?", answer: "Title, author, subject, keywords, creator and producer. The current values are shown after upload so you can correct or clear each field before saving." },
+    { question: "Does editing metadata change the page content?", answer: "No. Only the document information dictionary is updated; pages, text and images stay exactly as they were." },
+    { question: "Is my file uploaded to edit the metadata?", answer: "No. The file is read and rewritten locally in your browser, so nothing leaves your device. The tool is free and needs no account." },
+  ],
+  "ocr": [
+    { question: "What does OCR do to my scanned PDF?", answer: "It recognizes the printed text on each scanned page and adds an invisible, selectable text layer on top of the original image, so the document becomes searchable and copyable while looking exactly the same." },
+    { question: "Which languages are supported?", answer: "Choose the recognition language before running OCR; Latin-script languages such as English, German, French, Spanish and Italian give the best results. Pick the language that matches the document for accurate text." },
+    { question: "Does OCR run on a server?", answer: "No. Recognition runs in your browser on your own device, so scanned contracts or records are never uploaded. It can take a while for long documents, depending on your computer." },
+  ],
 };

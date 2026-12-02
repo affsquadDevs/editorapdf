@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus, X, ChevronDown } from 'lucide-react';
 import { useAppTranslations } from '../i18n/TranslationProvider';
+import { parsePageRangeGroups } from '../lib/pdf/pageRange';
 
 interface PageRange {
   id: string;
@@ -17,6 +18,20 @@ interface PageRangeSelectorProps {
   onWarningChange?: (warning: string | null) => void;
 }
 
+/** "1-3, 5, 8-10": one comma part per output file, in list order. */
+function serializeRanges(ranges: PageRange[]): string {
+  return ranges
+    .map(range => (range.fromPage === range.toPage ? `${range.fromPage}` : `${range.fromPage}-${range.toPage}`))
+    .join(', ');
+}
+
+function sameRanges(a: PageRange[], b: PageRange[]): boolean {
+  return a.length === b.length && a.every((r, i) => r.fromPage === b[i].fromPage && r.toPage === b[i].toPage);
+}
+
+let nextRangeId = 0;
+const newRangeId = () => `range-${Date.now()}-${nextRangeId++}`;
+
 export default function PageRangeSelector({
   totalPages,
   value,
@@ -27,103 +42,71 @@ export default function PageRangeSelector({
   const tr = (key: string, fallback: string) => (t(key) === key ? fallback : t(key));
   const [ranges, setRanges] = useState<PageRange[]>([]);
   const [isOpen, setIsOpen] = useState<{ [key: string]: { from: boolean; to: boolean } }>({});
+  // The parent passes fresh callbacks on every render; refs keep the effects below keyed on
+  // value/totalPages only, so they cannot re-fire with a stale local list.
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const onWarningChangeRef = useRef(onWarningChange);
+  onWarningChangeRef.current = onWarningChange;
 
-  // Parse value string into ranges on mount or when value changes externally
+  // Mirror the parent's value (reset, new document, "every N pages" quick action) into the local
+  // list. Never emits for a string that round-trips, so there is no value <-> list ping-pong.
   useEffect(() => {
     if (!totalPages || !value.trim()) {
-      setRanges([]);
+      setRanges(prev => (prev.length === 0 ? prev : []));
       return;
     }
-
+    let groups: number[][];
     try {
-      const parts = value.split(',').map(p => p.trim()).filter(p => p.length > 0);
-      const parsedRanges: PageRange[] = [];
-
-      parts.forEach((part, index) => {
-        if (part.includes('-')) {
-          const [start, end] = part.split('-').map(s => parseInt(s.trim(), 10));
-          if (!isNaN(start) && !isNaN(end)) {
-            parsedRanges.push({
-              id: `range-${index}`,
-              fromPage: Math.max(1, Math.min(start, totalPages)),
-              toPage: Math.max(1, Math.min(end, totalPages)),
-            });
-          }
-        } else {
-          const pageNum = parseInt(part, 10);
-          if (!isNaN(pageNum)) {
-            const page = Math.max(1, Math.min(pageNum, totalPages));
-            parsedRanges.push({
-              id: `range-${index}`,
-              fromPage: page,
-              toPage: page,
-            });
-          }
-        }
-      });
-
-      if (parsedRanges.length > 0) {
-        setRanges(parsedRanges);
-      }
-    } catch (err) {
-      // Ignore parsing errors
+      groups = parsePageRangeGroups(value, totalPages, { openRanges: false, endPastLast: 'error' });
+    } catch {
+      // Ranges that do not fit this document (e.g. left over from another file) are dropped.
+      setRanges([]);
+      onChangeRef.current('');
+      return;
     }
+    const parsed = groups.map(group => ({
+      id: newRangeId(),
+      fromPage: group[0] + 1,
+      toPage: group[group.length - 1] + 1,
+    }));
+    setRanges(prev => (sameRanges(prev, parsed) ? prev : parsed));
   }, [value, totalPages]);
 
-  // Convert ranges to string and notify parent
+  // The only selection that is not a split: ONE range covering the whole document. Several ranges
+  // that together cover every page (halves, "every N pages") are perfectly valid.
   useEffect(() => {
-    if (ranges.length === 0) {
-      onChange('');
-      return;
+    const notify = onWarningChangeRef.current;
+    if (!notify) return;
+    if (totalPages && ranges.length === 1 && ranges[0].fromPage === 1 && ranges[0].toPage === totalPages) {
+      notify(
+        tr(
+          'tools.settings.split.allPagesWarning',
+          '⚠️ A single range covering all {n} pages would just copy the document. Add two or more ranges to split it.'
+        ).replace('{n}', String(totalPages))
+      );
+    } else {
+      notify(null);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ranges, totalPages]);
 
-    const rangeStrings = ranges.map(range => {
-      if (range.fromPage === range.toPage) {
-        return `${range.fromPage}`;
-      }
-      return `${range.fromPage}-${range.toPage}`;
-    });
-
-    const newValue = rangeStrings.join(', ');
-    onChange(newValue);
-
-    // Validate and set warning
-    if (totalPages && onWarningChange) {
-      const allSelectedPages = new Set<number>();
-      ranges.forEach(range => {
-        for (let i = range.fromPage; i <= range.toPage; i++) {
-          allSelectedPages.add(i);
-        }
-      });
-
-      if (allSelectedPages.size === totalPages) {
-        onWarningChange(`⚠️ You selected all ${totalPages} pages. Split requires selecting only some pages to create separate files. Please specify fewer pages.`);
-      } else if (allSelectedPages.size > totalPages * 0.9) {
-        onWarningChange(`⚠️ You selected ${allSelectedPages.size} out of ${totalPages} pages. Consider selecting fewer pages for a meaningful split.`);
-      } else {
-        onWarningChange(null);
-      }
-    }
-  }, [ranges, totalPages, onChange, onWarningChange]);
+  const commit = (next: PageRange[]) => {
+    setRanges(next);
+    onChangeRef.current(serializeRanges(next));
+  };
 
   const addRange = () => {
     if (!totalPages) return;
-
-    const newRange: PageRange = {
-      id: `range-${Date.now()}`,
-      fromPage: 1,
-      toPage: 1,
-    };
-
-    setRanges([...ranges, newRange]);
+    commit([...ranges, { id: newRangeId(), fromPage: 1, toPage: 1 }]);
   };
 
   const removeRange = (id: string) => {
-    setRanges(ranges.filter(r => r.id !== id));
+    commit(ranges.filter(r => r.id !== id));
   };
 
   const updateRange = (id: string, field: 'fromPage' | 'toPage', newValue: number) => {
-    setRanges(ranges.map(range => {
+    commit(ranges.map(range => {
       if (range.id !== id) return range;
 
       const updated = { ...range };
@@ -185,7 +168,7 @@ export default function PageRangeSelector({
         {ranges.map((range, index) => {
           const isSinglePage = range.fromPage === range.toPage;
           const pageCount = range.toPage - range.fromPage + 1;
-          
+
           return (
             <div
               key={range.id}

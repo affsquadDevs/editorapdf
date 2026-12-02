@@ -168,8 +168,10 @@ export default function SignaturePad({ isOpen, onClose, onSave, position, pageWi
         <div className="mb-4 p-4 bg-white rounded-lg border-2 border-dashed border-surface-600">
           <canvas
             ref={canvasRef}
-            className="w-full h-48 cursor-crosshair touch-none bg-white"
-            style={{ backgroundColor: '#ffffff' }}
+            className="w-full cursor-crosshair touch-none bg-white"
+            // The backing store is 800x300; the element must keep that 8:3 aspect, otherwise pointer
+            // coordinates are scaled per axis and the drawing comes out stretched (phone widths).
+            style={{ backgroundColor: '#ffffff', aspectRatio: '8 / 3' }}
             onMouseDown={startDrawing}
             onMouseMove={draw}
             onMouseUp={stopDrawing}

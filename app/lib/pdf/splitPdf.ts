@@ -1,54 +1,64 @@
-import { PDFDocument } from 'pdf-lib';
+import { parsePageRanges } from './pageRange';
+import { loadPdfLib, PdfToolError, toPdfBytes } from './pdfErrors';
+import { applyPagePlan, planKeep } from './pageOps';
 
 /**
- * Parse page range string (e.g., "1-3, 5, 8-10") into array of page indices
+ * Parse page range string (e.g., "1-3, 5, 8-10") into array of page indices.
+ *
+ * Compatibility wrapper around the strict shared parser in ./pageRange: out-of-range numbers,
+ * garbage like "3abc"/"2.5"/"1;3"/"1-2-3" and "0" are rejected (PdfToolError INVALID_PAGE_RANGE)
+ * instead of being clamped to the first/last page. Kept for its current callers: "" -> [],
+ * empty comma segments are ignored, the result is sorted ascending and de-duplicated, and
+ * "5-" / "-3" / "5-2" still throw. New code should call parsePageRanges() directly.
  * @param rangeString Page range string
  * @param totalPages Total number of pages in PDF
  * @returns Array of page indices (0-based)
  */
 export function parsePageRange(rangeString: string, totalPages: number): number[] {
-  const pages: number[] = [];
-  const parts = rangeString.split(',').map(p => p.trim()).filter(p => p.length > 0);
-
-  for (const part of parts) {
-    if (part.includes('-')) {
-      // Range like "1-3"
-      const [start, end] = part.split('-').map(s => parseInt(s.trim(), 10));
-      if (isNaN(start) || isNaN(end)) {
-        throw new Error(`Invalid range: ${part}`);
-      }
-      // Convert to 0-based and ensure valid range
-      const startIdx = Math.max(0, Math.min(start - 1, totalPages - 1));
-      const endIdx = Math.max(0, Math.min(end - 1, totalPages - 1));
-      
-      if (startIdx > endIdx) {
-        throw new Error(`Invalid range: start (${start}) must be <= end (${end})`);
-      }
-      
-      for (let i = startIdx; i <= endIdx; i++) {
-        if (!pages.includes(i)) {
-          pages.push(i);
-        }
-      }
-    } else {
-      // Single page number
-      const pageNum = parseInt(part, 10);
-      if (isNaN(pageNum)) {
-        throw new Error(`Invalid page number: ${part}`);
-      }
-      // Convert to 0-based
-      const pageIdx = Math.max(0, Math.min(pageNum - 1, totalPages - 1));
-      if (!pages.includes(pageIdx)) {
-        pages.push(pageIdx);
-      }
-    }
-  }
-
-  return pages.sort((a, b) => a - b);
+  return parsePageRanges(rangeString, totalPages, {
+    allowEmpty: true,
+    allowEmptySegments: true,
+    openRanges: false,
+    reversedRanges: 'error',
+  }).sort((a, b) => a - b);
 }
 
 /**
- * Split a PDF into multiple PDFs based on page ranges
+ * Build the page ranges for the "split every N pages" mode: consecutive chunks of `pagesPerFile`
+ * pages that together cover the whole document (the last chunk may be shorter).
+ * @returns 0-based page indices per output file, in document order
+ */
+export function everyNPagesRanges(totalPages: number, pagesPerFile: number): number[][] {
+  if (!Number.isInteger(totalPages) || totalPages < 1) {
+    throw new Error('The PDF has no pages to split');
+  }
+  if (!Number.isInteger(pagesPerFile) || pagesPerFile < 1) {
+    throw new Error('Pages per file must be a whole number of at least 1');
+  }
+  const ranges: number[][] = [];
+  for (let start = 0; start < totalPages; start += pagesPerFile) {
+    const end = Math.min(start + pagesPerFile, totalPages);
+    ranges.push(Array.from({ length: end - start }, (_, i) => start + i));
+  }
+  return ranges;
+}
+
+/**
+ * Same as everyNPagesRanges but as the "1-3, 4-6, 7" string the page-range UI and
+ * parsePageRangeGroups() understand (one comma part per output file).
+ */
+export function everyNPagesRangeString(totalPages: number, pagesPerFile: number): string {
+  return everyNPagesRanges(totalPages, pagesPerFile)
+    .map((range) => (range.length === 1 ? `${range[0] + 1}` : `${range[0] + 1}-${range[range.length - 1] + 1}`))
+    .join(', ');
+}
+
+/**
+ * Split a PDF into multiple PDFs based on page ranges.
+ *
+ * Every part is the source document reduced to its own pages (loaded afresh per part), so a part
+ * never carries hidden content of pages that belong to another part, while links between pages of
+ * the same part, their form fields, bookmarks and metadata survive.
  * @param file PDF file to split
  * @param ranges Array of page ranges (each range is an array of page indices)
  * @returns Array of PDF bytes (Uint8Array) for each split
@@ -57,41 +67,32 @@ export async function splitPdf(
   file: File,
   ranges: number[][]
 ): Promise<Uint8Array[]> {
+  // Selection guards are INVALID_PAGE_RANGE so the UI shows them verbatim instead of a generic text.
   if (ranges.length === 0) {
-    throw new Error('At least one page range is required');
+    throw new PdfToolError('INVALID_PAGE_RANGE', 'At least one page range is required');
   }
 
-  // Load the source PDF
-  const arrayBuffer = await file.arrayBuffer();
-  const sourcePdf = await PDFDocument.load(arrayBuffer);
+  // Validating load: friendly errors for encrypted / corrupt / empty input.
+  const bytes = await toPdfBytes(file);
+  const sourcePdf = await loadPdfLib(bytes, { updateMetadata: false });
   const totalPages = sourcePdf.getPageCount();
 
-  // Validate all ranges
   for (const range of ranges) {
+    if (range.length === 0) {
+      throw new PdfToolError('INVALID_PAGE_RANGE', 'Each page range must contain at least one page');
+    }
     for (const pageIdx of range) {
-      if (pageIdx < 0 || pageIdx >= totalPages) {
-        throw new Error(`Page index ${pageIdx + 1} is out of range (1-${totalPages})`);
+      if (!Number.isInteger(pageIdx) || pageIdx < 0 || pageIdx >= totalPages) {
+        throw new PdfToolError('INVALID_PAGE_RANGE', `Page index ${pageIdx + 1} is out of range (1-${totalPages})`);
       }
     }
   }
 
   const splitPdfs: Uint8Array[] = [];
-
-  // Create a PDF for each range
   for (const range of ranges) {
-    const newPdf = await PDFDocument.create();
-    
-    // Copy pages from source PDF
-    const copiedPages = await newPdf.copyPages(sourcePdf, range);
-    
-    // Add pages to new PDF
-    copiedPages.forEach((page) => {
-      newPdf.addPage(page);
-    });
-
-    // Save the PDF
-    const pdfBytes = await newPdf.save();
-    splitPdfs.push(pdfBytes);
+    // Reloads the bytes for every part on purpose: the rearrange is destructive and no part may
+    // see the pruning done for another one.
+    splitPdfs.push(await applyPagePlan(bytes, planKeep(range)));
   }
 
   return splitPdfs;
@@ -106,13 +107,10 @@ export async function downloadSplitPdfs(
   pdfFiles: Array<{ bytes: Uint8Array; filename: string }>,
   delayMs: number = 1500
 ): Promise<void> {
-  console.log(`Starting download of ${pdfFiles.length} files`);
-  
-  // Download files sequentially with delay
+  // Browsers only let a page start one download at a time; space them out.
   for (let i = 0; i < pdfFiles.length; i++) {
     const file = pdfFiles[i];
-    console.log(`Downloading file ${i + 1}/${pdfFiles.length}: ${file.filename}`);
-    
+
     try {
       // @ts-ignore - Uint8Array is compatible with Blob constructor
       const blob = new Blob([file.bytes], { type: 'application/pdf' });
@@ -122,17 +120,13 @@ export async function downloadSplitPdfs(
       link.download = file.filename;
       link.style.display = 'none';
       document.body.appendChild(link);
-      
-      // Trigger download
       link.click();
-      
-      // Clean up immediately after click
+
       setTimeout(() => {
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
       }, 100);
-      
-      // Wait before next download (except for last file)
+
       if (i < pdfFiles.length - 1) {
         await new Promise(resolve => setTimeout(resolve, delayMs));
       }
@@ -141,8 +135,6 @@ export async function downloadSplitPdfs(
       // Continue with next file even if one fails
     }
   }
-  
-  console.log('All downloads initiated');
 }
 
 /**

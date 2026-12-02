@@ -1,0 +1,44 @@
+import { it } from 'vitest';
+import * as XLSX from 'xlsx';
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { sanitizeForFont, normalizeText } from '@/app/lib/pdf/unicodeText';
+it('profile pieces', async () => {
+  const ws = XLSX.utils.aoa_to_sheet(Array.from({ length: 50_000 }, (_, i) => [i, `row-${i}`, 'x']));
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, ws, 'S');
+  const buf = XLSX.write(book, { type: 'array', bookType: 'xlsx' });
+  let t = Date.now();
+  const wb = XLSX.read(new Uint8Array(buf), { type: 'array', cellStyles: true });
+  console.log('XLSX.read cellStyles:', Date.now() - t, 'ms');
+  t = Date.now();
+  XLSX.read(new Uint8Array(buf), { type: 'array' });
+  console.log('XLSX.read plain:', Date.now() - t, 'ms');
+  const sheet = wb.Sheets['S'];
+  t = Date.now();
+  const keys = Object.keys(sheet);
+  let n = 0;
+  for (const k of keys) if (k[0] !== '!') { XLSX.utils.format_cell(sheet[k]); n++; }
+  console.log('format_cell x', n, ':', Date.now() - t, 'ms');
+  t = Date.now();
+  const range = XLSX.utils.decode_range(sheet['!ref']);
+  for (let r = range.s.r; r <= range.e.r; r++) for (let c = range.s.c; c <= range.e.c; c++) sheet[XLSX.utils.encode_cell({ r, c })];
+  console.log('encode_cell loop:', Date.now() - t, 'ms');
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  t = Date.now();
+  for (let i = 0; i < 150_000; i++) sanitizeForFont(font, `row-${i}`);
+  console.log('sanitizeForFont x150k:', Date.now() - t, 'ms');
+  t = Date.now();
+  for (let i = 0; i < 150_000; i++) normalizeText(`row-${i}`);
+  console.log('normalizeText x150k:', Date.now() - t, 'ms');
+  t = Date.now();
+  for (let i = 0; i < 150_000; i++) font.widthOfTextAtSize(`row-${i}`, 9);
+  console.log('widthOfTextAtSize x150k:', Date.now() - t, 'ms');
+  t = Date.now();
+  let page = doc.addPage([595, 842]); page.setFont(font);
+  for (let i = 0; i < 150_000; i++) { if (i % 150 === 0) { page = doc.addPage([595, 842]); page.setFont(font); } page.drawRectangle({ x: 10, y: 10, width: 50, height: 10, borderColor: rgb(0.5,0.5,0.5), borderWidth: 0.5 }); page.drawText(`row-${i}`, { x: 10, y: 10, size: 9, color: rgb(0,0,0) }); }
+  console.log('pdf-lib draw x150k:', Date.now() - t, 'ms');
+  t = Date.now();
+  await doc.save();
+  console.log('pdf-lib save (1000 pages):', Date.now() - t, 'ms');
+}, 600_000);

@@ -7,6 +7,8 @@ import { loadPdfDocument, renderPageToDataUrl } from '../lib/pdf/pdfRender';
 import { useAppTranslations } from '../i18n/TranslationProvider';
 
 import { MM_TO_PT } from '../lib/pdf/pdfUnits';
+import { makePageView, normalizedToView } from '../lib/pdf/pageGeometry';
+import { clampCodeRect } from '../lib/pdf/addQrCode';
 
 export interface QrCodePreviewProps {
   pdfFile: File;
@@ -110,7 +112,7 @@ export default function QrCodePreview({
         if (!cancelled) setPageImage(dataUrl);
       } catch (e) {
         if (!cancelled) {
-          setLoadError(e instanceof Error ? e.message : 'Failed to load PDF');
+          setLoadError(tr('tools.qrCode.loadError', 'Failed to load PDF'));
           setPageImage(null);
           setPdfPageSize(null);
           setRenderScale(null);
@@ -134,20 +136,17 @@ export default function QrCodePreview({
     }
     const rect = img.getBoundingClientRect();
     const display = getDisplayArea(img, rect);
-    const pdfX = position.x * pdfPageSize.width;
-    const pdfY = position.y * pdfPageSize.height;
-    const renderedX = pdfX * renderScale;
-    const renderedY = pdfY * renderScale;
+    // pdfPageSize is the pdf.js viewport at scale 1 = the displayed page in points, so the same
+    // clamp as addQrCode (shift inward, never resize) gives preview == output.
+    const view = makePageView({ x: 0, y: 0, width: pdfPageSize.width, height: pdfPageSize.height }, 0);
+    const sizePt = sizeMm * MM_TO_PT;
+    const box = clampCodeRect(view, normalizedToView(view, position.x, position.y), sizePt, sizePt);
     const rw = display.width / img.naturalWidth;
     const rh = display.height / img.naturalHeight;
-    const centerX = display.offsetX + renderedX * rw;
-    const centerY = display.offsetY + renderedY * rh;
-    const sizePt = sizeMm * MM_TO_PT;
-    const sizeRendered = sizePt * renderScale;
-    const sizeDisplay = sizeRendered * rw;
+    const sizeDisplay = sizePt * renderScale * rw;
     setOverlayPx({
-      left: centerX - sizeDisplay / 2,
-      top: centerY - sizeDisplay / 2,
+      left: display.offsetX + box.x * renderScale * rw,
+      top: display.offsetY + box.y * renderScale * rh,
       size: Math.max(24, sizeDisplay),
     });
   }, [position, pdfPageSize, renderScale, sizeMm]);
@@ -235,7 +234,7 @@ export default function QrCodePreview({
               className="p-1 rounded-lg hover:bg-surface-700/50 text-surface-400 disabled:opacity-40"
               disabled={previewPage <= 1}
               onClick={() => onPreviewPageChange(Math.max(1, previewPage - 1))}
-              aria-label="Previous page"
+              aria-label={tr('tools.qrCode.prevPage', 'Previous page')}
             >
               <ChevronLeft size={18} />
             </button>
@@ -247,7 +246,7 @@ export default function QrCodePreview({
               className="p-1 rounded-lg hover:bg-surface-700/50 text-surface-400 disabled:opacity-40"
               disabled={previewPage >= totalPages}
               onClick={() => onPreviewPageChange(Math.min(totalPages, previewPage + 1))}
-              aria-label="Next page"
+              aria-label={tr('tools.qrCode.nextPage', 'Next page')}
             >
               <ChevronRight size={18} />
             </button>

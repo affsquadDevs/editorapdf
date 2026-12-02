@@ -223,6 +223,12 @@ export const BLOG_POSTS: BlogPost[] = [
     tags: ['Guide', 'PDF Tools'],
   },
   {
+    slug: 'how-to-redact-pdf-online',
+    title: 'How to Redact PDF Online (Step-by-Step Secure Guide)',
+    description: 'Securely remove confidential text from your PDF file online. Black out sensitive information and download a safely redacted document instantly.',
+    tags: ['Privacy', 'Security', 'Guide'],
+  },
+  {
     slug: 'how-to-sanitize-pdf',
     title: 'How to Sanitize a PDF: Remove Hidden Data',
     description: 'Remove hidden data, metadata, scripts, and embedded content from PDF files for safe sharing.',

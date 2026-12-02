@@ -283,4 +283,34 @@ export const toolFaqEs: Record<string, FAQItem[]> = {
     { question: "¿Por qué incrustar archivos en lugar de enviarlos por separado?", answer: "Agrupar todo en un solo PDF mantiene organizados los materiales relacionados y garantiza que los archivos de apoyo no se pierdan en el camino. Es útil para emparejar una hoja de cálculo con un informe financiero, adjuntar pruebas a un escrito legal o enviar datos de origen junto con un artículo de investigación." },
     { question: "¿Es gratuito y mis archivos se mantienen privados?", answer: "Sí en ambos casos. La incrustación ocurre localmente en tu navegador sin subirse a ningún servidor, por lo que los expedientes y conjuntos de datos confidenciales permanecen en tu dispositivo. La herramienta es gratuita, sin registro, inicio de sesión ni marcas de agua." },
   ],
+  "pdf-to-pptx": [
+    { question: "¿Cómo funciona la conversión de PDF a PowerPoint?", answer: "Cada página del PDF se renderiza como una imagen de alta resolución y se coloca en su propia diapositiva, por lo que la presentación se ve exactamente como el documento original. El tamaño de la diapositiva sigue las proporciones de la página, así que las páginas verticales y horizontales no se deforman." },
+    { question: "¿Puedo convertir solo algunas páginas?", answer: "Sí. Introduce un rango de páginas como 1-3 o una lista como 2,5,8 antes de convertir. Si dejas el campo vacío, se convierte todo el documento en un único archivo PPTX." },
+    { question: "¿Se sube mi PDF a un servidor?", answer: "No. La conversión se realiza por completo en tu navegador, así que el documento nunca sale de tu dispositivo. La herramienta es gratuita y no requiere cuenta." },
+  ],
+  "html-to-pdf": [
+    { question: "¿Qué archivos HTML puedo convertir?", answer: "Sube un archivo .html o .htm guardado en tu dispositivo. El contenido de la página se distribuye en páginas PDF para poder compartirlo o imprimirlo sin navegador." },
+    { question: "¿Puedo convertir una página web por URL?", answer: "No con esta herramienta: funciona sin conexión en tu navegador y no puede descargar otros sitios. Guarda primero la página como archivo HTML (Ctrl/Cmd+S en el navegador) y luego sube ese archivo." },
+    { question: "¿La conversión es privada y gratuita?", answer: "Sí. Todo se ejecuta localmente en tu navegador, el archivo nunca se sube y no hay registro ni marcas de agua." },
+  ],
+  "word-to-pdf": [
+    { question: "¿Qué formatos de Word se admiten?", answer: "Sube un documento .docx (Word 2007 o posterior). El texto, los encabezados, las listas y el formato básico se distribuyen en páginas PDF que se abren en cualquier lector de PDF." },
+    { question: "¿Se conservará mi formato?", answer: "Se conservan párrafos, encabezados, negrita y cursiva, listas y tablas. Los diseños muy complejos, las fuentes personalizadas o los objetos incrustados pueden verse algo distintos que en Word." },
+    { question: "¿Se sube mi documento a algún sitio?", answer: "No. La conversión se ejecuta en tu navegador, así que el documento permanece en tu dispositivo. La herramienta es gratuita, sin cuenta ni marca de agua." },
+  ],
+  "excel-to-pdf": [
+    { question: "¿Qué formatos de hoja de cálculo puedo convertir?", answer: "Sube un libro .xlsx (Excel 2007 o posterior). Cada hoja se distribuye como una tabla en páginas PDF para compartir o imprimir los datos sin Excel." },
+    { question: "¿Qué ocurre con los libros que tienen varias hojas?", answer: "Cada hoja se convierte en orden y empieza en una página nueva, con el nombre de la hoja como encabezado. Las tablas anchas se reparten en varias páginas para que no se pierda ninguna columna." },
+    { question: "¿La conversión es privada?", answer: "Sí. El libro se procesa localmente en tu navegador y nunca se sube, así que los datos financieros o personales permanecen en tu dispositivo. La herramienta es gratuita y no necesita cuenta." },
+  ],
+  "metadata": [
+    { question: "¿Qué campos de metadatos puedo editar?", answer: "Título, autor, asunto, palabras clave, creador y productor. Los valores actuales se muestran tras la subida para que puedas corregir o vaciar cada campo antes de guardar." },
+    { question: "¿Editar los metadatos cambia el contenido de las páginas?", answer: "No. Solo se actualiza el diccionario de información del documento; las páginas, el texto y las imágenes permanecen exactamente igual." },
+    { question: "¿Se sube mi archivo para editar los metadatos?", answer: "No. El archivo se lee y se reescribe localmente en tu navegador, así que nada sale de tu dispositivo. La herramienta es gratuita y no necesita cuenta." },
+  ],
+  "ocr": [
+    { question: "¿Qué hace el OCR con mi PDF escaneado?", answer: "Reconoce el texto impreso de cada página escaneada y añade una capa de texto invisible y seleccionable sobre la imagen original, de modo que el documento se puede buscar y copiar mientras se ve exactamente igual." },
+    { question: "¿Qué idiomas se admiten?", answer: "Elige el idioma de reconocimiento antes de ejecutar el OCR; los idiomas de alfabeto latino como inglés, alemán, francés, español e italiano dan los mejores resultados. Elige el idioma que coincida con el documento para obtener un texto preciso." },
+    { question: "¿El OCR se ejecuta en un servidor?", answer: "No. El reconocimiento se ejecuta en tu navegador, en tu propio dispositivo, así que los contratos o registros escaneados nunca se suben. Puede tardar un poco con documentos largos, según tu ordenador." },
+  ],
 };

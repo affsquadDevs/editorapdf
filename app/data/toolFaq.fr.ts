@@ -283,4 +283,34 @@ export const toolFaqFr: Record<string, FAQItem[]> = {
     { question: "Pourquoi intégrer des fichiers plutôt que de les envoyer séparément ?", answer: "Regrouper tout dans un seul PDF garde les éléments connexes organisés et évite que les fichiers de support ne se perdent en chemin. C'est utile pour associer une feuille de calcul à un rapport financier, joindre des preuves à un dossier juridique, ou expédier des données sources avec un article de recherche." },
     { question: "Est-ce gratuit et mes fichiers restent-ils confidentiels ?", answer: "Oui pour les deux. L'intégration se fait localement dans votre navigateur, sans aucun téléversement vers un serveur, de sorte que vos dossiers et jeux de données confidentiels restent sur votre appareil. L'outil est gratuit, sans inscription, sans connexion ni filigrane." },
   ],
+  "pdf-to-pptx": [
+    { question: "Comment fonctionne la conversion de PDF en PowerPoint ?", answer: "Chaque page du PDF est rendue en image haute résolution et placée sur sa propre diapositive, si bien que la présentation ressemble exactement au document d’origine. La taille des diapositives suit les proportions des pages : les pages portrait et paysage ne sont pas déformées." },
+    { question: "Puis-je convertir seulement certaines pages ?", answer: "Oui. Saisissez une plage de pages comme 1-3 ou une liste comme 2,5,8 avant de convertir. Si le champ est vide, tout le document est converti en un seul fichier PPTX." },
+    { question: "Mon PDF est-il envoyé sur un serveur ?", answer: "Non. La conversion s’effectue entièrement dans votre navigateur, le document ne quitte donc jamais votre appareil. L’outil est gratuit et ne demande aucun compte." },
+  ],
+  "html-to-pdf": [
+    { question: "Quels fichiers HTML puis-je convertir ?", answer: "Téléversez un fichier .html ou .htm enregistré sur votre appareil. Le contenu de la page est mis en page sur des pages PDF pour être partagé ou imprimé sans navigateur." },
+    { question: "Puis-je convertir une page web par son URL ?", answer: "Pas avec cet outil : il fonctionne hors ligne dans votre navigateur et ne peut pas récupérer d’autres sites. Enregistrez d’abord la page en fichier HTML (Ctrl/Cmd+S dans le navigateur), puis téléversez ce fichier." },
+    { question: "La conversion est-elle privée et gratuite ?", answer: "Oui. Tout s’exécute localement dans votre navigateur, le fichier n’est jamais téléversé, et il n’y a ni inscription ni filigrane." },
+  ],
+  "word-to-pdf": [
+    { question: "Quels formats Word sont pris en charge ?", answer: "Téléversez un document .docx (Word 2007 ou plus récent). Le texte, les titres, les listes et la mise en forme de base sont placés sur des pages PDF lisibles dans n’importe quel lecteur PDF." },
+    { question: "Ma mise en forme sera-t-elle conservée ?", answer: "Les paragraphes, titres, gras, italiques, listes et tableaux sont conservés. Les mises en page très complexes, les polices personnalisées ou les objets incorporés peuvent apparaître légèrement différemment de Word." },
+    { question: "Mon document est-il téléversé quelque part ?", answer: "Non. La conversion s’exécute dans votre navigateur, le document reste donc sur votre appareil. L’outil est gratuit, sans compte ni filigrane." },
+  ],
+  "excel-to-pdf": [
+    { question: "Quels formats de tableur puis-je convertir ?", answer: "Téléversez un classeur .xlsx (Excel 2007 ou plus récent). Chaque feuille est mise en page sous forme de tableau sur des pages PDF afin de partager ou d’imprimer les données sans Excel." },
+    { question: "Que deviennent les classeurs à plusieurs feuilles ?", answer: "Chaque feuille est convertie dans l’ordre et commence sur une nouvelle page, avec le nom de la feuille en titre. Les tableaux larges sont répartis sur plusieurs pages pour qu’aucune colonne ne soit perdue." },
+    { question: "La conversion est-elle privée ?", answer: "Oui. Le classeur est traité localement dans votre navigateur et jamais téléversé, les données financières ou personnelles restent donc sur votre appareil. L’outil est gratuit et ne demande aucun compte." },
+  ],
+  "metadata": [
+    { question: "Quels champs de métadonnées puis-je modifier ?", answer: "Titre, auteur, sujet, mots-clés, créateur et producteur. Les valeurs actuelles s’affichent après le téléversement afin de corriger ou vider chaque champ avant d’enregistrer." },
+    { question: "Modifier les métadonnées change-t-il le contenu des pages ?", answer: "Non. Seul le dictionnaire d’informations du document est mis à jour ; les pages, le texte et les images restent exactement tels quels." },
+    { question: "Mon fichier est-il téléversé pour modifier les métadonnées ?", answer: "Non. Le fichier est lu et réécrit localement dans votre navigateur, rien ne quitte donc votre appareil. L’outil est gratuit et ne demande aucun compte." },
+  ],
+  "ocr": [
+    { question: "Que fait l’OCR sur mon PDF numérisé ?", answer: "Il reconnaît le texte imprimé de chaque page numérisée et ajoute une couche de texte invisible et sélectionnable par-dessus l’image d’origine : le document devient consultable et copiable tout en gardant exactement le même aspect." },
+    { question: "Quelles langues sont prises en charge ?", answer: "Choisissez la langue de reconnaissance avant de lancer l’OCR ; les langues en alphabet latin comme l’anglais, l’allemand, le français, l’espagnol et l’italien donnent les meilleurs résultats. Choisissez la langue du document pour un texte précis." },
+    { question: "L’OCR s’exécute-t-il sur un serveur ?", answer: "Non. La reconnaissance s’exécute dans votre navigateur, sur votre propre appareil, les contrats ou dossiers numérisés ne sont donc jamais téléversés. Cela peut prendre du temps pour les longs documents, selon votre ordinateur." },
+  ],
 };

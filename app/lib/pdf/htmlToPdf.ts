@@ -1,123 +1,89 @@
+import {
+  parseHtmlToBlocks,
+  renderFlowToPdf,
+  flowHasContent,
+  decodeHtmlBytes,
+  looksBinary,
+  ConvertToPdfError,
+  type FlowBlock,
+  type FlowMargins,
+  type FlowOrientation,
+  type FlowPageSize,
+} from './htmlFlowLayout';
+
 export interface HtmlToPdfOptions {
-  pageSize?: 'A4' | 'Letter' | 'Legal' | 'A3';
-  orientation?: 'portrait' | 'landscape';
-  margin?: {
-    top?: number;
-    right?: number;
-    bottom?: number;
-    left?: number;
-  };
-  printBackground?: boolean;
+  pageSize?: FlowPageSize;
+  orientation?: FlowOrientation;
+  /** Margins in pt: one number for all sides or per side. Default 40 (about 14 mm). */
+  margin?: number | Partial<FlowMargins>;
+}
+
+export interface HtmlToPdfReport {
+  bytes: Uint8Array;
+  pageCount: number;
+  /** Distinct characters no available font could draw (replaced with "?"). */
+  missingCharacters: string[];
+  /** Images that could not be loaded (relative/cross-origin URLs, unsupported formats). */
+  skippedImages: number;
 }
 
 /**
- * Convert HTML to PDF
- * Note: This is a simplified implementation. For production, consider using
- * server-side rendering with Puppeteer or similar tools.
+ * Converts an HTML file (or a raw HTML string) to a paginated PDF entirely in the browser.
+ * Text, headings, lists, tables, inline formatting and embedded images are laid out by
+ * ./htmlFlowLayout; CSS layout is not reproduced (there is no rendering engine client-side).
  */
-export async function htmlToPdf(
-  htmlContent: string | File,
-  options: HtmlToPdfOptions = {}
-): Promise<Uint8Array> {
-  const {
-    pageSize = 'A4',
-    orientation = 'portrait',
-    margin = { top: 20, right: 20, bottom: 20, left: 20 },
-    printBackground = true,
-  } = options;
-
-  // Get HTML content
+export async function htmlToPdfWithReport(input: string | File, options: HtmlToPdfOptions = {}): Promise<HtmlToPdfReport> {
   let html: string;
-  if (htmlContent instanceof File) {
-    html = await htmlContent.text();
+  if (typeof input === 'string') {
+    html = input;
   } else {
-    html = htmlContent;
-  }
-
-  // For client-side, we'll use pdf-lib to create a basic PDF
-  // This is a simplified implementation
-  const { PDFDocument, rgb } = await import('pdf-lib');
-
-  // Create new PDF
-  const pdfDoc = await PDFDocument.create();
-
-  // Page dimensions based on size
-  const pageDimensions: { [key: string]: { width: number; height: number } } = {
-    A4: { width: 595, height: 842 },
-    Letter: { width: 612, height: 792 },
-    Legal: { width: 612, height: 1008 },
-    A3: { width: 842, height: 1191 },
-  };
-
-  const dimensions = pageDimensions[pageSize];
-  if (orientation === 'landscape') {
-    [dimensions.width, dimensions.height] = [dimensions.height, dimensions.width];
-  }
-
-  const page = pdfDoc.addPage([dimensions.width, dimensions.height]);
-
-  // Extract text from HTML (simplified - just strip HTML tags)
-  const textContent = html
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  // Add text to PDF (simplified implementation)
-  // In production, use proper HTML rendering
-  const fontSize = 12;
-  const lineHeight = fontSize * 1.2;
-  const marginLeft = margin.left ?? 20;
-  const marginRight = margin.right ?? 20;
-  const marginTop = margin.top ?? 20;
-  const marginBottom = margin.bottom ?? 20;
-  const maxWidth = dimensions.width - marginLeft - marginRight;
-  const maxHeight = dimensions.height - marginTop - marginBottom;
-  
-  const words = textContent.split(' ');
-  let y = dimensions.height - marginTop;
-  let currentLine = '';
-
-  for (const word of words) {
-    const testLine = currentLine ? `${currentLine} ${word}` : word;
-    // Simple width estimation (not accurate, but works for basic cases)
-    const estimatedWidth = testLine.length * fontSize * 0.6;
-
-    if (estimatedWidth > maxWidth && currentLine) {
-      // Add line to PDF
-      page.drawText(currentLine, {
-        x: marginLeft,
-        y: y,
-        size: fontSize,
-        color: rgb(0, 0, 0),
-      });
-
-      y -= lineHeight;
-      currentLine = word;
-
-      // Check if we need a new page
-      if (y < marginBottom) {
-        const newPage = pdfDoc.addPage([dimensions.width, dimensions.height]);
-        y = dimensions.height - marginTop;
-      }
-    } else {
-      currentLine = testLine;
+    const bytes = new Uint8Array(await input.arrayBuffer());
+    if (!bytes.length) {
+      throw new ConvertToPdfError('HTML_EMPTY_FILE', 'This file is empty (0 bytes). Please upload an HTML file that contains content.');
     }
+    if (looksBinary('', bytes)) throw notHtml();
+    html = decodeHtmlBytes(bytes);
   }
+  if (looksBinary(html)) throw notHtml();
 
-  // Add remaining text
-  if (currentLine) {
-    page.drawText(currentLine, {
-      x: marginLeft,
-      y: y,
-      size: fontSize,
-      color: rgb(0, 0, 0),
-    });
-  }
+  const blocks = parseHtmlToBlocks(html);
+  if (!flowHasContent(blocks)) throw noContent();
 
-  // Save PDF
-  return await pdfDoc.save();
+  const report = await renderFlowToPdf(blocks, {
+    pageSize: options.pageSize,
+    orientation: options.orientation,
+    margin: options.margin ?? 40,
+    fontSize: 11,
+  });
+  // An image-only page whose images could not be embedded would otherwise "succeed" as a blank PDF.
+  if (!hasText(blocks) && report.skippedImages >= countImages(blocks)) throw noContent();
+  return {
+    bytes: report.bytes,
+    pageCount: report.pageCount,
+    missingCharacters: report.missingCharacters,
+    skippedImages: report.skippedImages,
+  };
+}
+
+/** Convert HTML to PDF (bytes only; see `htmlToPdfWithReport` for warnings). */
+export async function htmlToPdf(input: string | File, options: HtmlToPdfOptions = {}): Promise<Uint8Array> {
+  return (await htmlToPdfWithReport(input, options)).bytes;
+}
+
+function notHtml(): ConvertToPdfError {
+  return new ConvertToPdfError('HTML_NOT_HTML', 'This file is not an HTML document. Please upload an .html or .htm file.');
+}
+
+function noContent(): ConvertToPdfError {
+  return new ConvertToPdfError('HTML_NO_CONTENT', 'No text or images were found in this HTML file, so there is nothing to convert.');
+}
+
+function hasText(blocks: FlowBlock[]): boolean {
+  return flowHasContent(blocks.filter((b) => b.type !== 'image'));
+}
+
+function countImages(blocks: FlowBlock[]): number {
+  return blocks.filter((b) => b.type === 'image').length;
 }
 
 /**

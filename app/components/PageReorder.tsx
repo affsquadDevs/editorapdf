@@ -33,14 +33,22 @@ export default function PageReorder({
   const [isLoadingFullSize, setIsLoadingFullSize] = useState<{ [pageNumber: number]: boolean }>({});
   const [selectedPage, setSelectedPage] = useState<number | null>(null);
 
-  // Initialize page order
+  // Initialize page order. The file is a dependency on purpose: the upload zone stays visible, so
+  // a user can drop another PDF with the same page count and the old custom order (and the cached
+  // previews of the previous document) must not carry over.
   useEffect(() => {
     const initialOrder: PageOrder[] = Array.from({ length: totalPages }, (_, i) => ({
       originalIndex: i + 1,
       position: i + 1,
     }));
     setPageOrder(initialOrder);
-  }, [totalPages]);
+    setFullSizeImages({});
+    setIsLoadingFullSize({});
+    setSelectedPage(null);
+    setIsOpen({});
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+  }, [totalPages, pdfFile]);
 
   // Generate thumbnails
   useEffect(() => {
@@ -49,6 +57,8 @@ export default function PageReorder({
       return;
     }
 
+    // A render for the previous file may still be in flight when the file is replaced.
+    let cancelled = false;
     const generateThumbnails = async () => {
       setIsLoadingThumbnails(true);
       try {
@@ -63,8 +73,9 @@ export default function PageReorder({
             return { pageNumber, dataUrl: '' };
           }
         });
-        
+
         const results = await Promise.all(thumbnailPromises);
+        if (cancelled) return;
         const thumbnailsMap: { [pageNumber: number]: string } = {};
         results.forEach(({ pageNumber, dataUrl }) => {
           thumbnailsMap[pageNumber] = dataUrl;
@@ -73,34 +84,41 @@ export default function PageReorder({
       } catch (err) {
         console.error('Error generating thumbnails:', err);
       } finally {
-        setIsLoadingThumbnails(false);
+        if (!cancelled) setIsLoadingThumbnails(false);
       }
     };
 
     generateThumbnails();
+    return () => {
+      cancelled = true;
+    };
   }, [pdfFile, totalPages]);
 
   // Load full-size image when page is selected
   useEffect(() => {
     if (!pdfFile || selectedPage === null) return;
-    
+
     // If already loaded, don't reload
     if (fullSizeImages[selectedPage]) return;
 
+    let cancelled = false;
     const loadFullSize = async () => {
       setIsLoadingFullSize(prev => ({ ...prev, [selectedPage]: true }));
       try {
         const pdfDoc = await loadPdfDocument(pdfFile);
         const dataUrl = await renderPageToDataUrl(pdfDoc, selectedPage, 800, 0);
-        setFullSizeImages(prev => ({ ...prev, [selectedPage]: dataUrl }));
+        if (!cancelled) setFullSizeImages(prev => ({ ...prev, [selectedPage]: dataUrl }));
       } catch (err) {
         console.error(`Error loading full-size image for page ${selectedPage}:`, err);
       } finally {
-        setIsLoadingFullSize(prev => ({ ...prev, [selectedPage]: false }));
+        if (!cancelled) setIsLoadingFullSize(prev => ({ ...prev, [selectedPage]: false }));
       }
     };
 
     loadFullSize();
+    return () => {
+      cancelled = true;
+    };
   }, [pdfFile, selectedPage, fullSizeImages]);
 
   // Close modal on ESC key
@@ -150,8 +168,9 @@ export default function PageReorder({
       return;
     }
 
-    // Reorder pages
-    const newOrder = [...pageOrder];
+    // The handlers receive DISPLAY indices (rows are rendered sorted by position), so always
+    // start from the sorted list - the state array itself is not re-sorted by setPagePosition.
+    const newOrder = [...pageOrder].sort((a, b) => a.position - b.position);
     const [moved] = newOrder.splice(draggedIndex, 1);
     newOrder.splice(dropIndex, 0, moved);
 
@@ -175,7 +194,7 @@ export default function PageReorder({
     const newIndex = direction === 'up' ? index - 1 : index + 1;
     if (newIndex < 0 || newIndex >= pageOrder.length) return;
 
-    const newOrder = [...pageOrder];
+    const newOrder = [...pageOrder].sort((a, b) => a.position - b.position);
     [newOrder[index], newOrder[newIndex]] = [newOrder[newIndex], newOrder[index]];
 
     // Update positions
@@ -357,10 +376,9 @@ export default function PageReorder({
                               <button
                                 key={pos}
                                 type="button"
-                                onClick={() => {
-                                  setPagePosition(page.originalIndex, pos);
-                                  toggleDropdown(page.position);
-                                }}
+                                // setPagePosition already closes every menu; toggling again here
+                                // re-opened the menu of whichever page now sits at this position.
+                                onClick={() => setPagePosition(page.originalIndex, pos)}
                                 className={`w-full px-3 py-2 text-left text-sm hover:bg-primary-500/20 transition-colors ${
                                   pos === page.position
                                     ? 'bg-primary-500/30 text-primary-300 font-medium'

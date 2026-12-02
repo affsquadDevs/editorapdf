@@ -1,38 +1,28 @@
-import { PDFDocument } from 'pdf-lib';
+import { loadPdfLib } from './pdfErrors';
+import { planReverse, pruneUnreachableObjects, rearrangePages } from './pageOps';
 
 /**
- * Reverse the order of all pages in a PDF
+ * Reverse the order of all pages in a PDF.
+ *
+ * Works IN PLACE on the loaded document (page objects keep their refs), so bookmarks, internal
+ * links, metadata, forms and attachments survive the flip.
+ *
  * @param file PDF file
  * @returns PDF bytes with pages in reversed order
  */
 export async function reversePageOrder(
   file: File
 ): Promise<Uint8Array> {
-  // Load the source PDF
-  const arrayBuffer = await file.arrayBuffer();
-  const sourcePdf = await PDFDocument.load(arrayBuffer);
-  const totalPages = sourcePdf.getPageCount();
+  const doc = await loadPdfLib(file, { updateMetadata: false });
+  const totalPages = doc.getPageCount();
 
   if (totalPages === 0) {
     throw new Error('PDF has no pages to reverse');
   }
 
-  // Create new PDF
-  const newPdf = await PDFDocument.create();
-
-  // Copy all pages from source PDF
-  const copiedPages = await newPdf.copyPages(
-    sourcePdf,
-    Array.from({ length: totalPages }, (_, i) => i)
-  );
-
-  // Add pages in reversed order
-  for (let i = copiedPages.length - 1; i >= 0; i--) {
-    newPdf.addPage(copiedPages[i]);
-  }
-
-  // Save the PDF
-  return newPdf.save();
+  rearrangePages(doc, planReverse(totalPages));
+  pruneUnreachableObjects(doc);
+  return doc.save();
 }
 
 /**

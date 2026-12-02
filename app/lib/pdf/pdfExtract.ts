@@ -1,6 +1,21 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { getPdfjs } from './pdfjsLoader';
+import { extractPageItems, type ExtractOptions, type TextDirection } from './textLayout';
 
+/**
+ * One text run of a page, positioned on the DISPLAYED page (page.getViewport({scale:1}):
+ * /Rotate and the MediaBox/CropBox origin are applied), normalised to 0-1.
+ *
+ * Contract relied on by EditableTextLayer / UploadArea / exportPdf:
+ *  - `x`: left edge of the run / page width (0 = left edge).
+ *  - `y`: BASELINE of the run / page height (0 = top edge, grows downwards). The editor
+ *    places the overlay box at `y - 0.8 * fontSize` and exportPdf converts back with
+ *    `pageHeight - y * pageHeight`.
+ *  - `width`: advance width / page width; `height` = fontSize / page height.
+ *  - `fontSize`: points in displayed space (magnitude of the transformed matrix, so rotated
+ *    text keeps its real size instead of ~0).
+ *  - `id`: `text-<page>-<index in textContent.items>`, stable across calls.
+ */
 export interface ExtractedText {
   id: string;
   text: string;
@@ -11,6 +26,12 @@ export interface ExtractedText {
   fontSize: number;
   fontName: string;
   transform: number[];
+  /** Reading direction reported by pdf.js. */
+  direction?: TextDirection;
+  /** Real font name (subset prefix stripped) when extracted with { resolveFonts: true }. */
+  realFontName?: string;
+  bold?: boolean;
+  italic?: boolean;
 }
 
 export interface ExtractedImage {
@@ -25,46 +46,35 @@ export interface ExtractedImage {
 }
 
 /**
- * Extract all text items from a PDF page with positioning
+ * Extract all text items from a PDF page with positioning (see ExtractedText for the
+ * coordinate contract). Whitespace-only items are dropped. Returns [] when the page
+ * cannot be read (callers treat that as "no text").
  */
 export async function extractTextFromPage(
   pdfDoc: PDFDocumentProxy,
-  pageNumber: number
+  pageNumber: number,
+  opts: ExtractOptions = {}
 ): Promise<ExtractedText[]> {
   try {
     const page = await pdfDoc.getPage(pageNumber);
-    const viewport = page.getViewport({ scale: 1 });
-    const textContent = await page.getTextContent();
-    
-    const extractedTexts: ExtractedText[] = [];
-    
-    textContent.items.forEach((item: any, index: number) => {
-      if (item.str && item.str.trim()) {
-        const tx = item.transform;
-        
-        // Get position - PDF coordinates start from bottom-left
-        // tx[4] is X position, tx[5] is Y position from bottom
-        const x = tx[4] / viewport.width;
-        const y = (viewport.height - tx[5]) / viewport.height; // Convert from bottom to top
-        const width = (item.width || 0) / viewport.width;
-        const fontSize = Math.abs(tx[0]) || 12;
-        const height = fontSize / viewport.height;
-        
-        extractedTexts.push({
-          id: `text-${pageNumber}-${index}`,
-          text: item.str,
-          x,
-          y,
-          width,
-          height,
-          fontSize: fontSize,
-          fontName: item.fontName || 'Helvetica',
-          transform: tx,
-        });
-      }
+    const { width: pageWidth, height: pageHeight, items } = await extractPageItems(page, {
+      ...opts,
+      keepWhitespace: false,
     });
-    
-    return extractedTexts;
+
+    return items.map((item) => ({
+      id: `text-${pageNumber}-${item.index}`,
+      text: item.str,
+      x: item.x / pageWidth,
+      y: item.y / pageHeight,
+      width: item.width / pageWidth,
+      height: item.fontSize / pageHeight,
+      fontSize: item.fontSize,
+      fontName: item.fontName || 'Helvetica',
+      transform: item.transform,
+      direction: item.direction,
+      ...(item.realFontName ? { realFontName: item.realFontName, bold: item.bold, italic: item.italic } : {}),
+    }));
   } catch (err) {
     console.error('Error extracting text:', err);
     return [];

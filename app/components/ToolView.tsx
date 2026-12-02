@@ -4,65 +4,80 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import type { PdfTool } from './ToolsPanel';
 import {
   ArrowLeft, CheckCircle, Upload, X, FileText, Plus,
-  CircleCheck, GripVertical, Zap, PenSquare, Trash2
+  CircleCheck, GripVertical, Zap, PenSquare, Trash2, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Paperclip
 } from 'lucide-react';
-import { mergePdf, downloadMergedPdf } from '../lib/pdf/mergePdf';
-import { splitPdf, parsePageRange, downloadSplitPdfs } from '../lib/pdf/splitPdf';
+import { mergePdf, downloadMergedPdf, MergeInputError } from '../lib/pdf/mergePdf';
+import { splitPdf, parsePageRange, everyNPagesRangeString, downloadSplitPdfs } from '../lib/pdf/splitPdf';
+import { parsePageRangeGroups } from '../lib/pdf/pageRange';
 import { deletePages, downloadPdf as downloadDeletePdf } from '../lib/pdf/deletePages';
 import { extractPages, downloadPdf as downloadExtractPdf } from '../lib/pdf/extractPages';
 import { rotatePages, downloadPdf as downloadRotatePdf } from '../lib/pdf/rotatePages';
 import { insertBlankPages, downloadPdf as downloadInsertBlankPdf } from '../lib/pdf/insertBlankPages';
 import { duplicatePages, downloadPdf as downloadDuplicatePdf } from '../lib/pdf/duplicatePages';
 import { reversePageOrder, downloadPdf as downloadReversePdf } from '../lib/pdf/reversePageOrder';
-import { splitBySizeString, downloadSplitPdfs as downloadSplitBySizePdfs, formatBytes, parseSizeToBytes } from '../lib/pdf/splitBySize';
-import { splitByBookmarksSimple, downloadSplitPdfs as downloadSplitByBookmarksPdfs, getBookmarkInfo } from '../lib/pdf/splitByBookmarks';
-import { signPdf, downloadSignedPdf } from '../lib/pdf/signPdf';
+import { reorderPages } from '../lib/pdf/reorderPages';
+import { splitBySizeDetailed, downloadSplitPdfs as downloadSplitBySizePdfs, formatBytes, parseSizeToBytes } from '../lib/pdf/splitBySize';
+import { splitByBookmarks, downloadSplitPdfs as downloadSplitByBookmarksPdfs, getBookmarkInfo, buildPartFileNames, type BookmarkInfo } from '../lib/pdf/splitByBookmarks';
+import { signPdf, downloadSignedPdf, signatureImageToDataUrl } from '../lib/pdf/signPdf';
 import { loadPdfDocument, getPdfPagesInfo } from '../lib/pdf/pdfRender';
-import { sanitizePdf, downloadSanitizedPdf } from '../lib/pdf/sanitizePdf';
-import { certificateSignPdf, downloadCertificateSignedPdf } from '../lib/pdf/certificateSignPdf';
+import { sanitizePdf, downloadSanitizedPdf, inspectPdf, type HiddenDataReport } from '../lib/pdf/sanitizePdf';
+import { certificateSignPdf, downloadCertificateSignedPdf, isCertificateSignError } from '../lib/pdf/certificateSignPdf';
 import { exportPdf } from '../lib/pdf/exportPdf';
+import {
+  loadPdfLib, classifyPdfError, isPdfToolError, hasPdfHeader, toUserMessage,
+  PDF_ERROR_MESSAGES, type PdfToolErrorCode,
+} from '../lib/pdf/pdfErrors';
 import { usePdfStore } from '../store/pdfStore';
 import PageRangeSelector from './PageRangeSelector';
 import PageSelector from './PageSelector';
 import PageReorder from './PageReorder';
 import PageRotate from './PageRotate';
+import ReverseOrderPreview from './ReverseOrderPreview';
 import SignaturePad from './SignaturePad';
-import SignaturePositionSelector from './SignaturePositionSelector';
+import SignaturePositionSelector, { typedSignaturePreviewDataUrl } from './SignaturePositionSelector';
 import RedactSelector from './RedactSelector';
 import ToolInfo from './ToolInfo';
-import { redactPdf, downloadRedactedPdf, type RedactionArea } from '../lib/pdf/redactPdf';
-import { pdfToImages, downloadImagesAsZip, type ImageFormat, type ImageResult } from '../lib/pdf/pdfToImages';
+import { redactPdf, downloadRedactedPdf, isRedactError, type RedactionArea } from '../lib/pdf/redactPdf';
+import { pdfToImages, downloadImagesAsZip, imageBaseName, type ImageFormat, type ImageResult } from '../lib/pdf/pdfToImages';
 import { imagesToPdf, downloadPdf as downloadImagesPdf } from '../lib/pdf/imagesToPdf';
 import { pdfToWord, downloadWord } from '../lib/pdf/pdfToWord';
 import { pdfToExcel, downloadExcel } from '../lib/pdf/pdfToExcel';
-import { pdfToText, downloadText } from '../lib/pdf/pdfToText';
-import { pdfToCsv, downloadCsv, downloadCsvFiles } from '../lib/pdf/pdfToCsv';
+import { pdfToText, downloadText, selectPages, isPdfNoTextError, NO_TEXT_MESSAGE } from '../lib/pdf/pdfToText';
+import { pdfToCsv, downloadCsv, downloadCsvFiles, type CsvDelimiter, type CsvQuoteChar } from '../lib/pdf/pdfToCsv';
+import { isNoTextFoundError, selectPages as selectTablePages } from '../lib/pdf/tableExtract';
 import { pdfToHtml, downloadHtml } from '../lib/pdf/pdfToHtml';
 import { pdfToMarkdown, downloadMarkdown } from '../lib/pdf/pdfToMarkdown';
-import { pdfToPptx, downloadPptx } from '../lib/pdf/pdfToPptx';
+import { pdfToPptx, downloadPptx, isPageRenderError, type PptxSlideSize } from '../lib/pdf/pdfToPptx';
 import { htmlToPdf, downloadPdf as downloadHtmlPdf } from '../lib/pdf/htmlToPdf';
 import { wordToPdf, downloadPdf as downloadWordPdf } from '../lib/pdf/wordToPdf';
 import { excelToPdf, downloadPdf as downloadExcelPdf } from '../lib/pdf/excelToPdf';
-import { compressPdf, downloadCompressedPdf } from '../lib/pdf/compressPdf';
-import { addWatermark, downloadWatermarkedPdf, type WatermarkConfig } from '../lib/pdf/addWatermark';
+import { compressPdfDetailed, downloadCompressedPdf } from '../lib/pdf/compressPdf';
+import { addWatermark, downloadWatermarkedPdf, isWatermarkError, type WatermarkConfig } from '../lib/pdf/addWatermark';
 import WatermarkPreview from './WatermarkPreview';
-import { addPageNumbers, downloadNumberedPdf } from '../lib/pdf/addPageNumbers';
-import { cropPages, downloadCroppedPdf } from '../lib/pdf/cropPages';
+import {
+  addPageNumbers,
+  downloadNumberedPdf,
+  PAGE_NUMBER_FORMATS,
+  PAGE_NUMBER_FONT_SIZE,
+  PAGE_NUMBER_MARGIN,
+  type PageNumberFormatKey,
+} from '../lib/pdf/addPageNumbers';
+import { cropPages, downloadCroppedPdf, CropMarginsError } from '../lib/pdf/cropPages';
 import { useAppTranslations } from '../i18n/TranslationProvider';
-import { resizePages, downloadResizedPdf } from '../lib/pdf/resizePages';
+import { resizePages, downloadResizedPdf, ResizeSizeError, type ResizePreset, type ResizeOrientation } from '../lib/pdf/resizePages';
 import { flattenPdf, downloadFlattenedPdf } from '../lib/pdf/flattenPdf';
 import { editMetadata, downloadMetadataPdf } from '../lib/pdf/editMetadata';
-import { extractImages, downloadExtractedImages } from '../lib/pdf/extractImages';
-import { removeImages, downloadNoImagesPdf } from '../lib/pdf/removeImages';
-import { optimizeImages, downloadOptimizedPdf } from '../lib/pdf/optimizeImages';
-import { addQrCode, downloadQrCodePdf } from '../lib/pdf/addQrCode';
-import { MM_TO_PT } from '../lib/pdf/pdfUnits';
+import { extractImages, downloadExtractedImages, type ExtractedImageFile } from '../lib/pdf/extractImages';
+import { removeImagesDetailed, downloadNoImagesPdf } from '../lib/pdf/removeImages';
+import { optimizeImagesDetailed, downloadOptimizedPdf, OPTIMIZE_PROFILE_MAX_RES } from '../lib/pdf/optimizeImages';
+import { addQrCode, downloadQrCodePdf, isBlankQrContent, isQrCodeError, qrErrorMessage } from '../lib/pdf/addQrCode';
+import { MM_TO_PT, toPoints, fromPoints, parseLengthInput, type LengthUnit } from '../lib/pdf/pdfUnits';
 import QrCodePreview from './QrCodePreview';
 import BarcodePreview from './BarcodePreview';
 import type { BarcodeFormat } from '../lib/pdf/addBarcode';
-import { addBarcode, downloadBarcodePdf } from '../lib/pdf/addBarcode';
-import { addBookmarks, downloadBookmarkedPdf } from '../lib/pdf/addBookmarks';
-import { addHyperlinks, downloadHyperlinkedPdf, normalizeUrl } from '../lib/pdf/addHyperlinks';
+import { addBarcode, downloadBarcodePdf, barcodeErrorMessage, isBarcodeError } from '../lib/pdf/addBarcode';
+import { addBookmarks, downloadBookmarkedPdf, readBookmarks, flattenBookmarks, buildBookmarkTree } from '../lib/pdf/addBookmarks';
+import { addHyperlinks, downloadHyperlinkedPdf, normalizeUrl, isValidLinkUrl } from '../lib/pdf/addHyperlinks';
 import HyperlinkPreview from './HyperlinkPreview';
 import { addAttachments, downloadAttachedPdf } from '../lib/pdf/addAttachments';
 import { addStamp, downloadStampedPdf } from '../lib/pdf/addStamp';
@@ -75,9 +90,10 @@ import { getPdfStatistics } from '../lib/pdf/pdfStatistics';
 import { linearizePdf, downloadLinearizedPdf } from '../lib/pdf/linearizePdf';
 import { comparePdfs } from '../lib/pdf/comparePdfs';
 import { repairPdf, downloadRepairedPdf } from '../lib/pdf/repairPdf';
-import { grayscalePdf, downloadGrayscalePdf } from '../lib/pdf/grayscalePdf';
-import { invertColors, downloadInvertedPdf } from '../lib/pdf/invertColors';
-import { removeAnnotations, downloadNoAnnotationsPdf } from '../lib/pdf/removeAnnotations';
+import { grayscalePdf, downloadGrayscalePdf, grayscaleTransform, GRAYSCALE_METHODS, type GrayscaleMethod } from '../lib/pdf/grayscalePdf';
+import { invertColors, downloadInvertedPdf, invertTransform, INVERT_MODES, type InvertMode } from '../lib/pdf/invertColors';
+import { renderPagePreview } from '../lib/pdf/pageRaster';
+import { removeAnnotations, downloadNoAnnotationsPdf, type AnnotationGroup } from '../lib/pdf/removeAnnotations';
 import { convertColorSpace, downloadColorSpacePdf } from '../lib/pdf/convertColorSpace';
 import { checkAccessibility } from '../lib/pdf/accessibilityCheck';
 import { convertToPdfa, downloadPdfa } from '../lib/pdf/pdfaConversion';
@@ -123,12 +139,12 @@ const toolConfigs: Record<string, {
   // ── Convert ──
   'pdf-to-images':   { acceptMultiple: false, uploadLabel: 'Drop a PDF file to convert',             uploadDescription: 'Upload the PDF you want to convert to images',          actionLabel: 'Convert to Images',     resultLabel: 'Image Files',       steps: ['Upload a PDF file', 'Choose image format & quality', 'Click "Convert to Images" to download'] },
   'images-to-pdf':   { acceptMultiple: true,  acceptTypes: '.png,.jpg,.jpeg,.webp,.gif,.bmp,image/*', uploadLabel: 'Drop image files here', uploadDescription: 'Upload PNG, JPEG, WebP images to combine into PDF', actionLabel: 'Create PDF', resultLabel: 'Combined PDF', steps: ['Upload image files', 'Drag to reorder if needed', 'Click "Create PDF" to combine'] },
-  'pdf-to-word':     { acceptMultiple: false, uploadLabel: 'Drop a PDF to convert to Word',          uploadDescription: 'Upload the PDF you want to convert to DOCX',            actionLabel: 'Convert to Word',       resultLabel: 'Word Document',     steps: ['Upload a PDF file', 'Choose formatting options', 'Click "Convert to Word" to download .docx'] },
+  'pdf-to-word':     { acceptMultiple: false, uploadLabel: 'Drop a PDF to convert to Word',          uploadDescription: 'Upload the PDF you want to convert to DOCX',            actionLabel: 'Convert to Word',       resultLabel: 'Word Document',     steps: ['Upload a PDF file', 'Choose pages to convert (optional)', 'Click "Convert to Word" to download .docx'] },
   'pdf-to-excel':    { acceptMultiple: false, uploadLabel: 'Drop a PDF with tables',                 uploadDescription: 'Upload the PDF with tables to extract to Excel',        actionLabel: 'Convert to Excel',      resultLabel: 'Excel Spreadsheet', steps: ['Upload a PDF with tables', 'Select pages with tables', 'Click "Convert to Excel" to download .xlsx'] },
   'pdf-to-text':     { acceptMultiple: false, uploadLabel: 'Drop a PDF to extract text',             uploadDescription: 'Upload the PDF to extract all text content',            actionLabel: 'Extract Text',          resultLabel: 'Text File',         steps: ['Upload a PDF file', 'Choose pages to extract from', 'Click "Extract Text" to download .txt'] },
   'pdf-to-csv':      { acceptMultiple: false, uploadLabel: 'Drop a PDF with tables',                 uploadDescription: 'Upload the PDF to extract tables as CSV',               actionLabel: 'Extract to CSV',        resultLabel: 'CSV Files',         steps: ['Upload a PDF with tables', 'Select tables to extract', 'Click "Extract to CSV" to download'] },
-  'pdf-to-html':     { acceptMultiple: false, uploadLabel: 'Drop a PDF to convert to HTML',          uploadDescription: 'Upload the PDF to convert into a web page',             actionLabel: 'Convert to HTML',       resultLabel: 'HTML File',         steps: ['Upload a PDF file', 'Choose conversion options', 'Click "Convert to HTML" to download'] },
-  'pdf-to-markdown': { acceptMultiple: false, uploadLabel: 'Drop a PDF to convert to Markdown',      uploadDescription: 'Upload the PDF to extract content as Markdown',         actionLabel: 'Convert to Markdown',   resultLabel: 'Markdown File',     steps: ['Upload a PDF file', 'Preview extracted content', 'Click "Convert to Markdown" to download .md'] },
+  'pdf-to-html':     { acceptMultiple: false, uploadLabel: 'Drop a PDF to convert to HTML',          uploadDescription: 'Upload the PDF to convert into a web page',             actionLabel: 'Convert to HTML',       resultLabel: 'HTML File',         steps: ['Upload a PDF file', 'Choose pages to convert (optional)', 'Click "Convert to HTML" to download'] },
+  'pdf-to-markdown': { acceptMultiple: false, uploadLabel: 'Drop a PDF to convert to Markdown',      uploadDescription: 'Upload the PDF to extract content as Markdown',         actionLabel: 'Convert to Markdown',   resultLabel: 'Markdown File',     steps: ['Upload a PDF file', 'Choose pages to convert (optional)', 'Click "Convert to Markdown" to download .md'] },
   'pdf-to-pptx':     { acceptMultiple: false, uploadLabel: 'Drop a PDF to convert to PowerPoint',    uploadDescription: 'Upload the PDF to convert to presentation slides',      actionLabel: 'Convert to PowerPoint', resultLabel: 'PowerPoint File',   steps: ['Upload a PDF file', 'Choose slide options', 'Click "Convert to PowerPoint" to download .pptx'] },
   'html-to-pdf':     { acceptMultiple: false, acceptTypes: '.html,.htm,text/html', uploadLabel: 'Drop an HTML file', uploadDescription: 'Upload HTML file to convert to PDF', actionLabel: 'Convert to PDF', resultLabel: 'PDF Document', steps: ['Upload HTML file or enter a URL', 'Configure page size & margins', 'Click "Convert to PDF" to download'] },
   'word-to-pdf':     { acceptMultiple: false, acceptTypes: '.doc,.docx', uploadLabel: 'Drop a Word document', uploadDescription: 'Upload .doc or .docx file to convert to PDF', actionLabel: 'Convert to PDF', resultLabel: 'PDF Document', steps: ['Upload a Word document', 'Preview conversion settings', 'Click "Convert to PDF" to download'] },
@@ -138,16 +154,16 @@ const toolConfigs: Record<string, {
   compress:          { acceptMultiple: false, uploadLabel: 'Drop a PDF file to compress',            uploadDescription: 'Upload the PDF you want to reduce in size',             actionLabel: 'Compress PDF',          resultLabel: 'Compressed PDF',    steps: ['Upload a PDF file', 'Choose compression level', 'Click "Compress PDF" to reduce size'] },
   'add-watermark':   { acceptMultiple: false, uploadLabel: 'Drop a PDF file to watermark',           uploadDescription: 'Upload the PDF you want to add a watermark to',         actionLabel: 'Add Watermark',         resultLabel: 'Watermarked PDF',   steps: ['Upload a PDF file', 'Configure watermark text or image', 'Click "Add Watermark" to apply'] },
   'page-numbers':    { acceptMultiple: false, uploadLabel: 'Drop a PDF to add page numbers',         uploadDescription: 'Upload the PDF you want to number',                     actionLabel: 'Add Page Numbers',      resultLabel: 'Numbered PDF',      steps: ['Upload a PDF file', 'Choose position, style, and starting number', 'Click "Add Page Numbers" to apply'] },
-  crop:              { acceptMultiple: false, uploadLabel: 'Drop a PDF file to crop',                uploadDescription: 'Upload the PDF with pages to crop or trim',             actionLabel: 'Crop Pages',            resultLabel: 'Cropped PDF',       steps: ['Upload a PDF file', 'Set crop margins or draw crop area', 'Click "Crop Pages" to apply'] },
+  crop:              { acceptMultiple: false, uploadLabel: 'Drop a PDF file to crop',                uploadDescription: 'Upload the PDF with pages to crop or trim',             actionLabel: 'Crop Pages',            resultLabel: 'Cropped PDF',       steps: ['Upload a PDF file', 'Set the crop margins and choose the pages', 'Click "Crop Pages" to apply'] },
   resize:            { acceptMultiple: false, uploadLabel: 'Drop a PDF file to resize',              uploadDescription: 'Upload the PDF to change page dimensions',              actionLabel: 'Resize Pages',          resultLabel: 'Resized PDF',       steps: ['Upload a PDF file', 'Choose target page size (A4, Letter, custom)', 'Click "Resize Pages" to apply'] },
   grayscale:         { acceptMultiple: false, uploadLabel: 'Drop a PDF to convert to grayscale',     uploadDescription: 'Upload the PDF to convert to black & white',            actionLabel: 'Convert to Grayscale',  resultLabel: 'Grayscale PDF',     steps: ['Upload a PDF file', 'Preview grayscale conversion', 'Click "Convert to Grayscale" to apply'] },
   'invert-colors':   { acceptMultiple: false, uploadLabel: 'Drop a PDF to invert colors',            uploadDescription: 'Upload the PDF to invert colors (dark mode)',           actionLabel: 'Invert Colors',         resultLabel: 'Inverted PDF',      steps: ['Upload a PDF file', 'Preview inverted output', 'Click "Invert Colors" to apply'] },
   flatten:           { acceptMultiple: false, uploadLabel: 'Drop a PDF file to flatten',             uploadDescription: 'Upload a PDF with forms or annotations to flatten',     actionLabel: 'Flatten PDF',           resultLabel: 'Flattened PDF',     steps: ['Upload a PDF file', 'Choose what to flatten (forms, annotations, or both)', 'Click "Flatten PDF" to apply'] },
-  'remove-annotations': { acceptMultiple: false, uploadLabel: 'Drop a PDF to remove annotations',   uploadDescription: 'Upload the PDF to strip all comments and highlights',   actionLabel: 'Remove Annotations',    resultLabel: 'Clean PDF',         steps: ['Upload a PDF file', 'Review annotations to remove', 'Click "Remove Annotations" to apply'] },
+  'remove-annotations': { acceptMultiple: false, uploadLabel: 'Drop a PDF to remove annotations',   uploadDescription: 'Upload the PDF to strip all comments and highlights',   actionLabel: 'Remove Annotations',    resultLabel: 'Clean PDF',         steps: ['Upload a PDF file', 'Choose which annotation types to remove', 'Click "Remove Annotations" to apply'] },
 
   // ── Content & Media ──
   'extract-images':  { acceptMultiple: false, uploadLabel: 'Drop a PDF to extract images',           uploadDescription: 'Upload the PDF to pull out all embedded images',        actionLabel: 'Extract Images',        resultLabel: 'Image Files',       steps: ['Upload a PDF file', 'Choose image format (PNG/JPEG)', 'Click "Extract Images" to download all'] },
-  'remove-images':   { acceptMultiple: false, uploadLabel: 'Drop a PDF to remove images',            uploadDescription: 'Upload the PDF to strip all images (keep text)',        actionLabel: 'Remove Images',         resultLabel: 'Text-Only PDF',     steps: ['Upload a PDF file', 'Preview text-only result', 'Click "Remove Images" to apply'] },
+  'remove-images':   { acceptMultiple: false, uploadLabel: 'Drop a PDF to remove images',            uploadDescription: 'Upload the PDF to strip all images (keep text)',        actionLabel: 'Remove Images',         resultLabel: 'Text-Only PDF',     steps: ['Upload a PDF file', 'Nothing to configure: every image on every page is removed', 'Click "Remove Images" to apply'] },
   'optimize-images': { acceptMultiple: false, uploadLabel: 'Drop a PDF to optimize images',          uploadDescription: 'Upload the PDF to downscale/optimize embedded images',  actionLabel: 'Optimize Images',       resultLabel: 'Optimized PDF',     steps: ['Upload a PDF file', 'Choose quality/resolution target', 'Click "Optimize Images" to apply'] },
   'add-qr-code':     { acceptMultiple: false, uploadLabel: 'Drop a PDF to add a QR code',            uploadDescription: 'Upload the PDF to insert QR codes on pages',            actionLabel: 'Add QR Code',           resultLabel: 'Updated PDF',       steps: ['Upload a PDF file', 'Enter QR content (URL, text) & position', 'Click "Add QR Code" to apply'] },
   'add-barcode':     { acceptMultiple: false, uploadLabel: 'Drop a PDF to add a barcode',            uploadDescription: 'Upload the PDF to insert barcodes on pages',            actionLabel: 'Add Barcode',           resultLabel: 'Updated PDF',       steps: ['Upload a PDF file', 'Enter barcode data & choose type', 'Click "Add Barcode" to apply'] },
@@ -178,16 +194,101 @@ const toolConfigs: Record<string, {
   validate:          { acceptMultiple: false, uploadLabel: 'Drop a PDF to validate',                 uploadDescription: 'Upload the PDF to check structure and compliance',       actionLabel: 'Validate PDF',          resultLabel: 'Validation Report', steps: ['Upload a PDF file', 'Choose validation profile', 'Click "Validate PDF" to check compliance'] },
 };
 
-const OPTIMIZE_PROFILE_MAX_RES: Record<'screen' | 'ebook' | 'print', number> = {
-  screen: 960,
-  ebook: 1600,
-  print: 3000,
+/** Done-card summary for compress / optimize-images / remove-images (sizes in bytes). */
+interface EnhanceStats {
+  originalSize: number;
+  resultSize: number;
+  /** The tool could not make the file smaller and returned the original. */
+  unchanged: boolean;
+  imagesFound?: number;
+  imagesChanged?: number;
+}
+
+// Tools whose settings need the page count right after upload (page grids, selectors, position
+// defaults). Add an id here to get the shared loader + friendly "cannot open" errors for free.
+const PAGE_COUNT_TOOLS = new Set([
+  'split', 'extract-pages', 'delete-pages', 'reorder', 'rotate', 'insert-blank', 'duplicate-pages', 'reverse-order',
+  'pdf-to-images', 'add-bookmarks', 'add-hyperlinks', 'crop', 'add-watermark',
+]);
+
+// Text converters share one "Pages to convert" field; their page count comes from pdf.js (see
+// handleFiles) because pdf.js, unlike pdf-lib, opens owner-restricted PDFs that they convert fine.
+const TEXT_CONVERT_TOOLS = new Set(['pdf-to-word', 'pdf-to-text', 'pdf-to-html', 'pdf-to-markdown']);
+const isTextConvertRangeValid = (range: string, totalPages: number): boolean => {
+  try {
+    selectPages(range, totalPages);
+    return true;
+  } catch {
+    return false;
+  }
 };
+
+// Table / slide converters: same pdf.js page count (owner-restricted PDFs convert fine), own
+// "Pages to convert" field plus CSV / slide options.
+const TABLE_CONVERT_TOOLS = new Set(['pdf-to-excel', 'pdf-to-csv', 'pdf-to-pptx']);
+const isTableConvertRangeValid = (range: string, totalPages: number): boolean => {
+  try {
+    selectTablePages(range, totalPages);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// Magic-byte checks per extension. File.type is not trusted: pickers report '' or
+// application/octet-stream for real PDFs, and a .docx renamed to .pdf keeps its ZIP header.
+const FILE_SIGNATURES: Array<{ ext: RegExp; matches: (head: Uint8Array) => boolean }> = [
+  { ext: /\.pdf$/i, matches: hasPdfHeader },
+  { ext: /\.(docx|xlsx|pptx)$/i, matches: (h) => h[0] === 0x50 && h[1] === 0x4b },
+  { ext: /\.(doc|xls)$/i, matches: (h) => h[0] === 0xd0 && h[1] === 0xcf && h[2] === 0x11 && h[3] === 0xe0 },
+  { ext: /\.png$/i, matches: (h) => h[0] === 0x89 && h[1] === 0x50 && h[2] === 0x4e && h[3] === 0x47 },
+  { ext: /\.jpe?g$/i, matches: (h) => h[0] === 0xff && h[1] === 0xd8 },
+  { ext: /\.gif$/i, matches: (h) => h[0] === 0x47 && h[1] === 0x49 && h[2] === 0x46 },
+  { ext: /\.bmp$/i, matches: (h) => h[0] === 0x42 && h[1] === 0x4d },
+  { ext: /\.webp$/i, matches: (h) => h[8] === 0x57 && h[9] === 0x45 && h[10] === 0x42 && h[11] === 0x50 },
+];
+
+/** Extensions listed in an <input accept> value (".pdf,application/pdf" -> [".pdf"]). */
+function acceptedExtensions(accept: string): string[] {
+  return accept.split(',').map((p) => p.trim().toLowerCase()).filter((p) => p.startsWith('.'));
+}
+
+/** Human label for the accepted types: ".pdf" -> "PDF", ".html,.htm" -> "HTML / HTM". */
+function acceptedTypesLabel(accept: string): string {
+  const exts = acceptedExtensions(accept).map((e) => e.slice(1).toUpperCase());
+  return Array.from(new Set(exts)).join(' / ') || 'PDF';
+}
+
+/**
+ * Whether a dropped/picked file belongs to this tool: the extension must be in the accept list and,
+ * for extensions with a known signature, the first bytes must match it. Zero-byte files pass here
+ * (there is nothing to sniff) and are reported as empty by the loader / the run instead.
+ */
+async function isAcceptedFile(file: File, accept: string): Promise<boolean> {
+  const exts = acceptedExtensions(accept);
+  const name = file.name.toLowerCase();
+  if (exts.length > 0 && !exts.some((e) => name.endsWith(e))) return false;
+  const rule = FILE_SIGNATURES.find((r) => r.ext.test(name));
+  if (!rule || file.size === 0) return true;
+  try {
+    const head = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
+    return rule.matches(head);
+  } catch {
+    return false;
+  }
+}
+
+// grayscale / invert-colors: English fallbacks of the option labels (locale keys tools.settings.<toolId>.*)
+const GRAYSCALE_METHOD_LABELS: Record<GrayscaleMethod, string> = { luminosity: 'Luminosity', average: 'Average', desaturation: 'Desaturation' };
+const INVERT_MODE_LABELS: Record<InvertMode, string> = { full: 'Full Invert', smart: 'Dark Mode (Smart)', sepia: 'Sepia' };
+const RASTER_DPI_CHOICES = [100, 150, 200] as const;
+type RasterDpi = (typeof RASTER_DPI_CHOICES)[number];
+const RASTER_DPI_LABELS: Record<RasterDpi, string> = { 100: 'Draft (100 DPI)', 150: 'Standard (150 DPI)', 200: 'High (200 DPI)' };
 
 export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps) {
   const TitleTag = titleAs;
   const { t } = useAppTranslations();
-  const tr = (key: string, fallback: string) => (t(key) === key ? fallback : t(key));
+  const tr = useCallback((key: string, fallback: string) => (t(key) === key ? fallback : t(key)), [t]);
   const [files, setFiles] = useState<File[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -197,10 +298,15 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
   const [processedPdfBytes, setProcessedPdfBytes] = useState<Uint8Array | null>(null);
   const [processedText, setProcessedText] = useState<string | null>(null);
   const [processedCsvFiles, setProcessedCsvFiles] = useState<Array<{ bytes: Uint8Array; filename: string }> | null>(null);
+  const [csvDelimiter, setCsvDelimiter] = useState<CsvDelimiter>(','); // pdf-to-csv: field separator
+  const [csvQuoteChar, setCsvQuoteChar] = useState<CsvQuoteChar>('"'); // pdf-to-csv: quote character
+  const [csvSeparateFiles, setCsvSeparateFiles] = useState<boolean>(false); // pdf-to-csv: one CSV per page (ZIP)
+  const [pptxSlideSize, setPptxSlideSize] = useState<PptxSlideSize>('page'); // pdf-to-pptx: slide size
   const [pageRange, setPageRange] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   const [totalPages, setTotalPages] = useState<number | null>(null);
   const [pageRangeWarning, setPageRangeWarning] = useState<string | null>(null);
+  const [splitEveryN, setSplitEveryN] = useState<string>('1'); // For split: "every N pages" quick action
   const [pageOrder, setPageOrder] = useState<number[]>([]); // For reorder: array of original indices in new order
   const [pageRotations, setPageRotations] = useState<{ [pageNumber: number]: number }>({}); // For rotate: map of page number to rotation
   const [insertPosition, setInsertPosition] = useState<'beginning' | 'end' | 'after'>('end'); // For insert-blank: position to insert
@@ -208,13 +314,23 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
   const [afterPageNumber, setAfterPageNumber] = useState<number>(1); // For insert-blank: page number when position is 'after'
   const [duplicatePageRange, setDuplicatePageRange] = useState<string>(''); // For duplicate-pages: page range to duplicate
   const [numberOfCopies, setNumberOfCopies] = useState<number>(1); // For duplicate-pages: number of copies
+  // Raw text of the three number fields while the user types. The numeric state above is only
+  // updated with valid values, so clearing a field no longer snaps it back to "1" mid-typing
+  // (typing 5 produced 15 blank pages). Any change of the numeric value (reset, upload, +/- buttons)
+  // is mirrored back into the text.
+  const [numberOfBlankPagesText, setNumberOfBlankPagesText] = useState<string>('1');
+  const [afterPageNumberText, setAfterPageNumberText] = useState<string>('1');
+  const [numberOfCopiesText, setNumberOfCopiesText] = useState<string>('1');
+  useEffect(() => { setNumberOfBlankPagesText(String(numberOfBlankPages)); }, [numberOfBlankPages]);
+  useEffect(() => { setAfterPageNumberText(String(afterPageNumber)); }, [afterPageNumber]);
+  useEffect(() => { setNumberOfCopiesText(String(numberOfCopies)); }, [numberOfCopies]);
   const [maxFileSize, setMaxFileSize] = useState<string>('10 MB'); // For split-by-size: maximum file size (preset)
   const [customSizeValue, setCustomSizeValue] = useState<string>('10'); // For split-by-size: custom size number
   const [customSizeUnit, setCustomSizeUnit] = useState<string>('MB'); // For split-by-size: custom size unit (KB, MB, GB)
   const [useCustomSize, setUseCustomSize] = useState<boolean>(false); // For split-by-size: whether to use custom size
-  const [minSizeBytes, setMinSizeBytes] = useState<number | null>(null); // For split-by-size: minimum size (size of largest page)
+  const [oversizedParts, setOversizedParts] = useState<Array<{ filename: string; bytes: number; page: number }>>([]); // For split-by-size: parts whose single page alone exceeds the limit
   const [bookmarkLevel, setBookmarkLevel] = useState<number>(1); // For split-by-bookmarks: bookmark level to split at
-  const [bookmarkInfo, setBookmarkInfo] = useState<{ hasBookmarks: boolean; levels: number[]; count: number; bookmarks: Array<{ title: string; pageIndex: number; level: number }> } | null>(null); // For split-by-bookmarks: bookmark info
+  const [bookmarkInfo, setBookmarkInfo] = useState<BookmarkInfo | null>(null); // For split-by-bookmarks: bookmark info
   const [signatureType, setSignatureType] = useState<'draw' | 'type' | 'image'>('draw'); // For sign: signature type
   const [signatureData, setSignatureData] = useState<string>(''); // For sign: signature data (data URL or text)
   const [signaturePage, setSignaturePage] = useState<number>(1); // For sign: page number (1-based)
@@ -224,10 +340,17 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
   const [signatureFontSize, setSignatureFontSize] = useState<number>(24); // For sign: font size for typed signature
   const [signatureWidthPts, setSignatureWidthPts] = useState<number>(200); // For sign: width in PDF points
   const [signatureHeightPts, setSignatureHeightPts] = useState<number>(80); // For sign: height in PDF points
+  const [signatureFontSizeDraft, setSignatureFontSizeDraft] = useState<string | null>(null); // For sign: Font Size field text while typing (clamped on blur)
+  // For sign: the signature itself is not document-specific, so it survives replacing the PDF
+  // (resetToolState clears everything, handleFiles restores these four from the ref).
+  const signatureKeepRef = useRef({ type: signatureType, data: signatureData, typed: typedSignature, fontSize: signatureFontSize });
+  signatureKeepRef.current = { type: signatureType, data: signatureData, typed: typedSignature, fontSize: signatureFontSize };
   const [isSignaturePadOpen, setIsSignaturePadOpen] = useState<boolean>(false);
   const [isPositionSelectorOpen, setIsPositionSelectorOpen] = useState<boolean>(false);
   const [isRedactSelectorOpen, setIsRedactSelectorOpen] = useState<boolean>(false);
   const [redactions, setRedactions] = useState<RedactionArea[]>([]);
+  const [hiddenDataReport, setHiddenDataReport] = useState<HiddenDataReport | null>(null); // For remove-hidden-data: detection pass result
+  const [hiddenDataScan, setHiddenDataScan] = useState<'idle' | 'scanning' | 'done' | 'failed'>('idle');
   const [certificateFile, setCertificateFile] = useState<File | null>(null);
   const [certificatePassword, setCertificatePassword] = useState<string>('');
   const [certificateReason, setCertificateReason] = useState<string>('');
@@ -236,11 +359,13 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
   const [imageQuality, setImageQuality] = useState<number>(0.92); // For pdf-to-images: image quality (0-1)
   const [imageScale, setImageScale] = useState<number>(2); // For pdf-to-images: scale factor
   const [imageResults, setImageResults] = useState<ImageResult[] | null>(null); // For pdf-to-images: converted images
-  const [extractedImages, setExtractedImages] = useState<Array<{ dataUrl: string; pageNumber: number; index: number; format: string }> | null>(null); // For extract-images: extracted images
+  const [extractedImages, setExtractedImages] = useState<ExtractedImageFile[] | null>(null); // For extract-images: extracted images
+  const dragFileIndexRef = useRef<number | null>(null); // File-list row being dragged (multi-file tools: reorder)
   const [extractImageFormat, setExtractImageFormat] = useState<'PNG' | 'JPEG'>('PNG'); // For extract-images: output format
   const [compressionLevel, setCompressionLevel] = useState<'low' | 'medium' | 'high'>('medium'); // For compress: compression level
   const [optimizeImageQuality, setOptimizeImageQuality] = useState(75); // 10–100 for optimize-images JPEG quality
   const [optimizeTargetProfile, setOptimizeTargetProfile] = useState<'screen' | 'ebook' | 'print'>('ebook');
+  const [enhanceStats, setEnhanceStats] = useState<EnhanceStats | null>(null); // compress / optimize-images / remove-images: Done-card summary
   const [qrContent, setQrContent] = useState('https://');
   const [qrSizeMm, setQrSizeMm] = useState(30);
   const [qrPosition, setQrPosition] = useState({ x: 0.88, y: 0.9 });
@@ -253,9 +378,12 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
   const [barcodeHeightMm, setBarcodeHeightMm] = useState(18);
   const [barcodePageRange, setBarcodePageRange] = useState('');
   const [barcodePreviewPage, setBarcodePreviewPage] = useState(1);
-  const [bookmarkRows, setBookmarkRows] = useState<Array<{ id: string; title: string; pageNumber: number }>>([
-    { id: 'bm-1', title: 'Chapter 1', pageNumber: 1 },
+  const [bookmarkRows, setBookmarkRows] = useState<Array<{ id: string; title: string; pageNumber: number; level: number }>>([
+    { id: 'bm-1', title: 'Chapter 1', pageNumber: 1, level: 0 },
   ]);
+  const [bookmarksFromFile, setBookmarksFromFile] = useState(0); // add-bookmarks: entries pre-filled from the PDF's outline
+  const [hyperlinkWarning, setHyperlinkWarning] = useState<string | null>(null); // add-hyperlinks: non-fatal label problems
+  const [attachmentFiles, setAttachmentFiles] = useState<File[]>([]); // add-attachments: files to embed
   const [hyperlinkRows, setHyperlinkRows] = useState<
     Array<{ id: string; url: string; label: string; pageNumber: number; rect: { x: number; y: number; w: number; h: number } }>
   >([
@@ -269,20 +397,55 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
   ]);
   const [hyperlinkPreviewPage, setHyperlinkPreviewPage] = useState(1);
   const [selectedHyperlinkId, setSelectedHyperlinkId] = useState('hl-1');
+  const [grayscaleMethod, setGrayscaleMethod] = useState<GrayscaleMethod>('luminosity'); // For grayscale: pixel formula
+  const [invertMode, setInvertMode] = useState<InvertMode>('full'); // For invert-colors: inversion mode
+  const [rasterDpi, setRasterDpi] = useState<RasterDpi>(150); // For grayscale / invert-colors: resolution of the page images
+  const [rasterProgress, setRasterProgress] = useState<{ done: number; total: number } | null>(null); // For grayscale / invert-colors: pages done
+  const [rasterPreview, setRasterPreview] = useState<{ before: string; after: string } | 'loading' | 'failed' | null>(null); // For grayscale / invert-colors: page 1 before/after
+  // For grayscale / invert-colors: the before/after preview of page 1 follows the file and the chosen method/mode.
+  useEffect(() => {
+    if (tool.id !== 'grayscale' && tool.id !== 'invert-colors') return;
+    const file = files[0];
+    if (!file) {
+      setRasterPreview(null);
+      return;
+    }
+    let cancelled = false;
+    setRasterPreview('loading');
+    const transform = tool.id === 'grayscale' ? grayscaleTransform(grayscaleMethod) : invertTransform(invertMode);
+    renderPagePreview(file, { maxWidth: 280, transform })
+      .then((p) => { if (!cancelled) setRasterPreview({ before: p.before, after: p.after }); })
+      .catch(() => { if (!cancelled) setRasterPreview('failed'); });
+    return () => { cancelled = true; };
+  }, [tool.id, files, grayscaleMethod, invertMode]);
   const [pageNumberPosition, setPageNumberPosition] = useState<'top-left' | 'top-center' | 'top-right' | 'bottom-left' | 'bottom-center' | 'bottom-right'>('bottom-center'); // For page-numbers: position
   const [pageNumberStart, setPageNumberStart] = useState<number>(1); // For page-numbers: starting number
+  // Number boxes keep what the user typed (so a field can be cleared and retyped) and are parsed/clamped on use.
+  const [pageNumberStartDraft, setPageNumberStartDraft] = useState<string>('1');
+  const [pageNumberFormat, setPageNumberFormat] = useState<PageNumberFormatKey>('number');
+  const [pageNumberFontSize, setPageNumberFontSize] = useState<string>(String(PAGE_NUMBER_FONT_SIZE.default));
+  const [pageNumberSkipFirst, setPageNumberSkipFirst] = useState<string>('0');
+  const [pageNumberMargin, setPageNumberMargin] = useState<string>(String(PAGE_NUMBER_MARGIN.default));
   // Load watermarks from localStorage on mount or when tool changes
   const [watermarks, setWatermarks] = useState<WatermarkConfig[]>([]);
-  
+
   // Load watermarks from localStorage when tool becomes 'add-watermark'
   useEffect(() => {
     if (tool.id === 'add-watermark' && typeof window !== 'undefined') {
       try {
         const saved = localStorage.getItem('pdfeditor_watermarks');
         if (saved) {
-          const parsed = JSON.parse(saved);
+          const parsed: unknown = JSON.parse(saved);
+          // Anything but an array of watermark-shaped entries (schema drift, another script using
+          // the key, a hand-edited value) would crash the render; drop it instead.
+          const valid = Array.isArray(parsed)
+            ? (parsed.filter(
+                (w) => w && typeof w === 'object' && typeof (w as { id?: unknown }).id === 'string' && ((w as { type?: unknown }).type === 'text' || (w as { type?: unknown }).type === 'image'),
+              ) as WatermarkConfig[])
+            : [];
           // imageDataUrl is already saved, imageFile will be null (we'll use imageDataUrl)
-          setWatermarks(parsed);
+          setWatermarks(valid);
+          if (!Array.isArray(parsed)) localStorage.removeItem('pdfeditor_watermarks');
         }
       } catch (e) {
         console.error('Error loading watermarks from localStorage:', e);
@@ -293,6 +456,23 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       setWatermarks([]);
     }
   }, [tool.id]);
+
+  // Watermarks persist across files: a page filter saved for document A is clamped to document B
+  // (and dropped when nothing is left) so the user sees what will really be stamped.
+  useEffect(() => {
+    if (tool.id !== 'add-watermark' || !totalPages) return;
+    setWatermarks((current) => {
+      let changed = false;
+      const next = current.map((w) => {
+        if (!w.pages || w.pages.length === 0) return w;
+        const pages = w.pages.filter((p) => Number.isInteger(p) && p >= 1 && p <= totalPages);
+        if (pages.length === w.pages.length) return w;
+        changed = true;
+        return { ...w, pages: pages.length > 0 ? pages : undefined };
+      });
+      return changed ? next : current;
+    });
+  }, [tool.id, totalPages]);
   
   // Save watermarks to localStorage whenever they change (only for add-watermark tool)
   useEffect(() => {
@@ -342,161 +522,343 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
 
   const [isWatermarkPreviewOpen, setIsWatermarkPreviewOpen] = useState(false); // For add-watermark: preview modal
   const [editingWatermarkId, setEditingWatermarkId] = useState<string | null>(null); // For add-watermark: currently editing watermark
+  // crop: margins are kept as typed (strings) so an empty input is not forced back to "0" while editing
+  const [cropMargins, setCropMargins] = useState<{ top: string; bottom: string; left: string; right: string }>({ top: '0', bottom: '0', left: '0', right: '0' });
+  const [cropUnit, setCropUnit] = useState<LengthUnit>('mm');
+  const [cropAllPages, setCropAllPages] = useState(true);
+  // resize
+  const [resizePreset, setResizePreset] = useState<ResizePreset>('A4');
+  const [resizeCustomWidth, setResizeCustomWidth] = useState('210');
+  const [resizeCustomHeight, setResizeCustomHeight] = useState('297');
+  const [resizeUnit, setResizeUnit] = useState<LengthUnit>('mm');
+  const [resizeOrientation, setResizeOrientation] = useState<ResizeOrientation>('auto');
+  // flatten
+  const [flattenFormsOpt, setFlattenFormsOpt] = useState(true);
+  const [flattenAnnotationsOpt, setFlattenAnnotationsOpt] = useState(true);
+  // remove-annotations: 'all' stands for every comment/markup type; links and form fields are separate opt-ins
+  const [removeAnnotationGroups, setRemoveAnnotationGroups] = useState<AnnotationGroup[]>(['all']);
+  /** Re-expresses a typed length when the mm/pt switch is flipped, so the number keeps its meaning. */
+  const convertLength = (raw: string, from: LengthUnit, to: LengthUnit): string => {
+    const n = parseLengthInput(raw);
+    return !Number.isFinite(n) || from === to ? raw : String(fromPoints(toPoints(n, from), to));
+  };
+  const switchCropUnit = (to: LengthUnit) => {
+    setCropMargins((prev) => ({
+      top: convertLength(prev.top, cropUnit, to),
+      bottom: convertLength(prev.bottom, cropUnit, to),
+      left: convertLength(prev.left, cropUnit, to),
+      right: convertLength(prev.right, cropUnit, to),
+    }));
+    setCropUnit(to);
+  };
+  const switchResizeUnit = (to: LengthUnit) => {
+    setResizeCustomWidth((prev) => convertLength(prev, resizeUnit, to));
+    setResizeCustomHeight((prev) => convertLength(prev, resizeUnit, to));
+    setResizeUnit(to);
+  };
+  /** "All Annotations" and the individual comment types are mutually exclusive; links / form fields are independent. */
+  const toggleAnnotationGroup = (group: AnnotationGroup, checked: boolean) => {
+    const markup: AnnotationGroup[] = ['highlights', 'stickyNotes', 'textComments', 'drawings', 'stamps', 'ink'];
+    setRemoveAnnotationGroups((prev) => {
+      let next = prev.filter((g) => g !== group);
+      if (checked) {
+        if (group === 'all') next = next.filter((g) => !markup.includes(g));
+        else if (markup.includes(group)) next = next.filter((g) => g !== 'all');
+        next.push(group);
+      }
+      return next;
+    });
+  };
   const validationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const { setOriginalFile, setPages, setSelectedPageId, pages: storePages, originalFile: storeOriginalFile } = usePdfStore();
 
   const config = toolConfigs[tool.id] || toolConfigs.merge;
 
-  const handleFiles = useCallback(async (newFiles: FileList | null) => {
-    if (!newFiles) return;
+  // Mirrors for callbacks that must not re-subscribe on every render (drop handlers, loaders).
+  const isProcessingRef = useRef(false);
+  const isCompleteRef = useRef(false);
+  useEffect(() => { isProcessingRef.current = isProcessing; }, [isProcessing]);
+  useEffect(() => { isCompleteRef.current = isComplete; }, [isComplete]);
+  // Sequence of the latest upload: a slow page-count load of a replaced file must not win.
+  const uploadSeqRef = useRef(0);
 
-    const validFiles = Array.from(newFiles);
-    if (validFiles.length === 0) return;
+  /**
+   * Localized, user-facing text for any error a tool threw: PdfToolErrors / recognisable pdf-lib
+   * and pdf.js failures get their translated sentence, everything else the given fallback.
+   * Raw library or JS exception text never reaches the UI.
+   */
+  const friendlyError = useCallback((err: unknown, fallback: string): string => {
+    // Page-range errors carry the exact bad token and the valid range; keep that precision.
+    if (isPdfToolError(err) && err.code === 'INVALID_PAGE_RANGE') return err.message;
+    const code = classifyPdfError(err);
+    return code ? tr(`tools.errors.${code}`, PDF_ERROR_MESSAGES[code]) : toUserMessage(err, fallback);
+  }, [tr]);
+
+  /** Render-time safety net for branches that still store raw `err.message` strings. */
+  const displayError = (raw: string): string => {
+    const known = (Object.keys(PDF_ERROR_MESSAGES) as PdfToolErrorCode[]).find((c) => PDF_ERROR_MESSAGES[c] === raw);
+    if (known) return tr(`tools.errors.${known}`, raw);
+    return friendlyError(new Error(raw), raw);
+  };
+
+  /**
+   * Resets EVERY tool-specific state hook (settings, selections, results, error) to its initial
+   * value. Called from handleReset ("Start Over"), handleRemoveFile and when a new file replaces
+   * the previous one, so nothing chosen for document A is ever applied to document B.
+   * When you add a useState hook to this component, add its reset here.
+   */
+  const resetToolState = () => {
+    setIsComplete(false);
+    setMergedPdfBytes(null);
+    setSplitPdfResults(null);
+    setProcessedPdfBytes(null);
+    setProcessedText(null);
+    setProcessedCsvFiles(null);
+    setCsvDelimiter(',');
+    setCsvQuoteChar('"');
+    setCsvSeparateFiles(false);
+    setPptxSlideSize('page');
+    setPageRange('');
+    setError(null);
+    setTotalPages(null);
+    setPageRangeWarning(null);
+    setSplitEveryN('1');
+    setPageOrder([]);
+    setPageRotations({});
+    setInsertPosition('end');
+    setNumberOfBlankPages(1);
+    setAfterPageNumber(1);
+    setDuplicatePageRange('');
+    setNumberOfCopies(1);
+    setNumberOfBlankPagesText('1');
+    setAfterPageNumberText('1');
+    setNumberOfCopiesText('1');
+    setMaxFileSize('10 MB');
+    setCustomSizeValue('10');
+    setCustomSizeUnit('MB');
+    setUseCustomSize(false);
+    setOversizedParts([]);
+    setBookmarkLevel(1);
+    setBookmarkInfo(null);
+    setSignatureType('draw');
+    setSignatureData('');
+    setSignaturePage(1);
+    setSignatureX(0.5);
+    setSignatureY(0.5);
+    setTypedSignature('');
+    setSignatureFontSize(24);
+    setSignatureWidthPts(200);
+    setSignatureHeightPts(80);
+    setIsSignaturePadOpen(false);
+    setIsPositionSelectorOpen(false);
+    setIsRedactSelectorOpen(false);
+    setRedactions([]);
+    setHiddenDataReport(null);
+    setHiddenDataScan('idle');
+    setCertificateFile(null);
+    setCertificatePassword('');
+    setCertificateReason('');
+    setCertificateLocation('');
+    setImageFormat('PNG');
+    setImageQuality(0.92);
+    setImageScale(2);
+    setImageResults(null);
+    setExtractedImages(null);
+    setExtractImageFormat('PNG');
+    setCompressionLevel('medium');
+    setOptimizeImageQuality(75);
+    setOptimizeTargetProfile('ebook');
+    setEnhanceStats(null);
+    setQrContent('https://');
+    setQrSizeMm(30);
+    setQrPosition({ x: 0.88, y: 0.9 });
+    setQrPageRange('');
+    setQrPreviewPage(1);
+    setBarcodeData('1234567890128');
+    setBarcodeFormat('CODE128');
+    setBarcodePosition({ x: 0.5, y: 0.92 });
+    setBarcodeWidthMm(55);
+    setBarcodeHeightMm(18);
+    setBarcodePageRange('');
+    setBarcodePreviewPage(1);
+    setBookmarkRows([{ id: 'bm-1', title: 'Chapter 1', pageNumber: 1, level: 0 }]);
+    setBookmarksFromFile(0);
+    setHyperlinkWarning(null);
+    setAttachmentFiles([]);
+    setHyperlinkRows([
+      {
+        id: 'hl-1',
+        url: 'https://example.com',
+        label: 'Example',
+        pageNumber: 1,
+        rect: { x: 0.08, y: 0.88, w: 0.42, h: 0.07 },
+      },
+    ]);
+    setHyperlinkPreviewPage(1);
+    setSelectedHyperlinkId('hl-1');
+    setPageNumberPosition('bottom-center');
+    setPageNumberStart(1);
+    setPageNumberStartDraft('1');
+    setPageNumberFormat('number');
+    setPageNumberFontSize(String(PAGE_NUMBER_FONT_SIZE.default));
+    setPageNumberSkipFirst('0');
+    setPageNumberMargin(String(PAGE_NUMBER_MARGIN.default));
+    setIsWatermarkPreviewOpen(false);
+    setEditingWatermarkId(null);
+    setCropMargins({ top: '0', bottom: '0', left: '0', right: '0' });
+    setCropUnit('mm');
+    setCropAllPages(true);
+    setResizePreset('A4');
+    setResizeCustomWidth('210');
+    setResizeCustomHeight('297');
+    setResizeUnit('mm');
+    setResizeOrientation('auto');
+    setFlattenFormsOpt(true);
+    setFlattenAnnotationsOpt(true);
+    setRemoveAnnotationGroups(['all']);
+    setGrayscaleMethod('luminosity');
+    setInvertMode('full');
+    setRasterDpi(150);
+    setRasterProgress(null);
+    setRasterPreview(null);
+  };
+
+  /**
+   * Shared page-count loader for PAGE_COUNT_TOOLS. Corrupt, empty, encrypted or non-PDF files
+   * produce a visible, localized error instead of a silently disabled action button.
+   */
+  const loadPageCount = useCallback(async (file: File): Promise<number | null> => {
+    try {
+      const doc = await loadPdfLib(file, { updateMetadata: false });
+      return doc.getPageCount();
+    } catch (err) {
+      setError(friendlyError(err, tr('tools.errors.fileUnreadable', 'This file could not be read as a PDF. Please check the file and try again.')));
+      return null;
+    }
+  }, [friendlyError, tr]);
+
+  const handleFiles = useCallback(async (newFiles: FileList | File[] | null) => {
+    if (!newFiles || isProcessingRef.current) return;
+
+    const incoming = Array.from(newFiles);
+    if (incoming.length === 0) return;
+
+    const accept = config.acceptTypes || '.pdf,application/pdf';
+    const typesLabel = acceptedTypesLabel(accept);
+    const validFiles: File[] = [];
+    for (const file of incoming) {
+      if (await isAcceptedFile(file, accept)) validFiles.push(file);
+    }
+
+    if (validFiles.length === 0) {
+      setError(
+        tr('tools.view.validation.unsupportedFile', '“{name}” is not a {types} file. Please choose a {types} file.')
+          .replace('{name}', incoming[0].name)
+          .replace(/\{types\}/g, typesLabel),
+      );
+      return;
+    }
 
     if (config.acceptMultiple) {
       setFiles(prev => [...prev, ...validFiles]);
-      console.log(1)
-    } else {
-      setFiles([validFiles[0]]);
-      
-      // Load total pages for tools that need it
-      if ((tool.id === 'split' || tool.id === 'extract-pages' || tool.id === 'delete-pages') 
-          && validFiles[0].type === 'application/pdf') {
-        try {
-          const { PDFDocument } = await import('pdf-lib');
-          const arrayBuffer = await validFiles[0].arrayBuffer();
-          const pdf = await PDFDocument.load(arrayBuffer);
-          const total = pdf.getPageCount();
-          setTotalPages(total);
-        } catch (err) {
-          console.error('Error loading PDF:', err);
-        }
-      }
-      
-      // Load total pages for reorder tool
-      if (tool.id === 'reorder' && validFiles[0].type === 'application/pdf') {
-        try {
-          const { PDFDocument } = await import('pdf-lib');
-          const arrayBuffer = await validFiles[0].arrayBuffer();
-          const pdf = await PDFDocument.load(arrayBuffer);
-          const total = pdf.getPageCount();
-          setTotalPages(total);
-          // Initialize order as 1, 2, 3, ...
-          setPageOrder(Array.from({ length: total }, (_, i) => i));
-        } catch (err) {
-          console.error('Error loading PDF:', err);
-        }
-      }
-      
-      // Load total pages for pdf-to-images and pdf-to-word tools
-      if ((tool.id === 'pdf-to-images' || tool.id === 'pdf-to-word') && validFiles[0].type === 'application/pdf') {
-        try {
-          const { PDFDocument } = await import('pdf-lib');
-          const arrayBuffer = await validFiles[0].arrayBuffer();
-          const pdf = await PDFDocument.load(arrayBuffer);
-          const total = pdf.getPageCount();
-          setTotalPages(total);
-        } catch (err) {
-          console.error('Error loading PDF:', err);
-        }
-      }
-      
-      // Load total pages for rotate tool
-      if (tool.id === 'rotate' && validFiles[0].type === 'application/pdf') {
-        try {
-          const { PDFDocument } = await import('pdf-lib');
-          const arrayBuffer = await validFiles[0].arrayBuffer();
-          const pdf = await PDFDocument.load(arrayBuffer);
-          const total = pdf.getPageCount();
-          setTotalPages(total);
-        } catch (err) {
-          console.error('Error loading PDF:', err);
-        }
-      }
-      
-      // Load total pages for insert-blank tool
-      if (tool.id === 'insert-blank' && validFiles[0].type === 'application/pdf') {
-        try {
-          const { PDFDocument } = await import('pdf-lib');
-          const arrayBuffer = await validFiles[0].arrayBuffer();
-          const pdf = await PDFDocument.load(arrayBuffer);
-          const total = pdf.getPageCount();
-          setTotalPages(total);
-          // Set default after page number to last page
-          setAfterPageNumber(total);
-        } catch (err) {
-          console.error('Error loading PDF:', err);
-        }
-      }
-      
-      // Load total pages for duplicate-pages tool
-      if (tool.id === 'duplicate-pages' && validFiles[0].type === 'application/pdf') {
-        try {
-          const { PDFDocument } = await import('pdf-lib');
-          const arrayBuffer = await validFiles[0].arrayBuffer();
-          const pdf = await PDFDocument.load(arrayBuffer);
-          const total = pdf.getPageCount();
-          setTotalPages(total);
-        } catch (err) {
-          console.error('Error loading PDF:', err);
-        }
-      }
-      
-      // Load bookmark info for split-by-bookmarks tool
-      if (tool.id === 'split-by-bookmarks' && validFiles[0].type === 'application/pdf') {
-        setBookmarkInfo(null); // Reset first to show loading
-        (async () => {
-          try {
-            const info = await getBookmarkInfo(validFiles[0]);
-            setBookmarkInfo(info);
-            if (info.hasBookmarks && info.levels.length > 0) {
-              // Set default level to first available level
-              setBookmarkLevel(info.levels[0]);
-            }
-          } catch (err) {
-            console.error('Error loading bookmark info:', err);
-            setBookmarkInfo({ hasBookmarks: false, levels: [], count: 0, bookmarks: [] });
-          }
-        })();
-      }
+      const skipped = incoming.length - validFiles.length;
+      setError(
+        skipped > 0
+          ? tr('tools.view.validation.skippedFiles', '{n} file(s) skipped: this tool accepts {types} files only.')
+              .replace('{n}', String(skipped))
+              .replace(/\{types\}/g, typesLabel)
+          : null,
+      );
+      return;
+    }
 
-      if (tool.id === 'add-bookmarks' && validFiles[0].type === 'application/pdf') {
-        try {
-          const { PDFDocument } = await import('pdf-lib');
-          const arrayBuffer = await validFiles[0].arrayBuffer();
-          const pdf = await PDFDocument.load(arrayBuffer);
-          const total = pdf.getPageCount();
-          setTotalPages(total);
-          setBookmarkRows([{ id: 'bm-1', title: 'Chapter 1', pageNumber: 1 }]);
-        } catch (err) {
-          console.error('Error loading PDF for bookmarks:', err);
-        }
-      }
+    // A new document replaces the old one: nothing selected for the previous file may survive.
+    const seq = ++uploadSeqRef.current;
+    resetToolState();
+    const file = validFiles[0];
+    setFiles([file]);
+    if (tool.id === 'sign') {
+      // Page/position/box were reset for the new document; the drawn/typed signature is kept.
+      const keep = signatureKeepRef.current;
+      setSignatureType(keep.type);
+      setSignatureData(keep.data);
+      setTypedSignature(keep.typed);
+      setSignatureFontSize(keep.fontSize);
+    }
 
-      if (tool.id === 'add-hyperlinks' && validFiles[0].type === 'application/pdf') {
-        try {
-          const { PDFDocument } = await import('pdf-lib');
-          const arrayBuffer = await validFiles[0].arrayBuffer();
-          const pdf = await PDFDocument.load(arrayBuffer);
-          const total = pdf.getPageCount();
-          setTotalPages(total);
-          setHyperlinkRows([
-            {
-              id: 'hl-1',
-              url: 'https://example.com',
-              label: 'Example',
-              pageNumber: 1,
-              rect: { x: 0.08, y: 0.88, w: 0.42, h: 0.07 },
-            },
-          ]);
-          setHyperlinkPreviewPage(1);
-          setSelectedHyperlinkId('hl-1');
-        } catch (err) {
-          console.error('Error loading PDF for hyperlinks:', err);
+    if (tool.id === 'remove-hidden-data') {
+      // "Review hidden data found": count every category before the user cleans the file.
+      setHiddenDataScan('scanning');
+      try {
+        const report = await inspectPdf(file);
+        if (seq !== uploadSeqRef.current) return;
+        setHiddenDataReport(report);
+        setHiddenDataScan('done');
+      } catch (err) {
+        if (seq !== uploadSeqRef.current) return;
+        setHiddenDataScan('failed');
+        // Encrypted / unreadable files are reported right away instead of after the Clean click.
+        if (isPdfToolError(err) || classifyPdfError(err)) {
+          setError(friendlyError(err, tr('tools.errors.fileUnreadable', 'This file could not be read as a PDF. Please check the file and try again.')));
         }
       }
     }
-  }, [config.acceptMultiple, tool.id]);
+
+    if (tool.id === 'pdf-to-images' || TEXT_CONVERT_TOOLS.has(tool.id) || TABLE_CONVERT_TOOLS.has(tool.id)) {
+      // pdf.js renders owner-restricted PDFs (no open password) just fine, so the page count comes
+      // from pdf.js too; pdf-lib would refuse them and hide the "Pages to convert" field.
+      let total: number | null = null;
+      try {
+        const doc = await loadPdfDocument(file);
+        total = doc.numPages;
+        await doc.destroy().catch(() => undefined);
+      } catch (err) {
+        if (seq !== uploadSeqRef.current) return;
+        setError(friendlyError(err, tr('tools.errors.fileUnreadable', 'This file could not be read as a PDF. Please check the file and try again.')));
+      }
+      if (seq !== uploadSeqRef.current) return;
+      if (total !== null) setTotalPages(total);
+    } else if (PAGE_COUNT_TOOLS.has(tool.id)) {
+      const total = await loadPageCount(file);
+      if (seq !== uploadSeqRef.current) return; // another file was picked meanwhile
+      if (total === null) return;
+      setTotalPages(total);
+      if (tool.id === 'reorder') setPageOrder(Array.from({ length: total }, (_, i) => i));
+      if (tool.id === 'insert-blank') setAfterPageNumber(total);
+      if (tool.id === 'add-bookmarks') {
+        // "Create or edit": start the editor from the outline the file already has.
+        try {
+          const rows = flattenBookmarks(await readBookmarks(file));
+          if (seq !== uploadSeqRef.current) return;
+          if (rows.length > 0) {
+            setBookmarkRows(rows.map((r, i) => ({
+              id: `bm-${i + 1}`,
+              title: r.title,
+              pageNumber: Math.min(Math.max(1, r.pageNumber), total),
+              level: r.level,
+            })));
+            setBookmarksFromFile(rows.length);
+          }
+        } catch {
+          // The page count already loaded, so the file is readable; an unreadable outline just means an empty editor.
+        }
+      }
+    }
+
+    if (tool.id === 'split-by-bookmarks') {
+      try {
+        const info = await getBookmarkInfo(file);
+        if (seq !== uploadSeqRef.current) return;
+        setBookmarkInfo(info);
+        if (info.hasBookmarks && info.levels.length > 0) setBookmarkLevel(info.levels[0]);
+      } catch (err) {
+        if (seq !== uploadSeqRef.current) return;
+        setBookmarkInfo({ hasBookmarks: false, levels: [], count: 0, bookmarks: [], skipped: 0, error: 'unreadable' });
+        setError(friendlyError(err, tr('tools.errors.fileUnreadable', 'This file could not be read as a PDF. Please check the file and try again.')));
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- resetToolState only calls stable state setters
+  }, [config.acceptMultiple, config.acceptTypes, tool.id, tr, loadPageCount, friendlyError]);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -515,98 +877,51 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
   }, []);
 
   const handleRemoveFile = (index: number) => {
-    setFiles(prev => prev.filter((_, i) => i !== index));
-    if ((tool.id === 'split' || tool.id === 'extract-pages' || tool.id === 'delete-pages' || tool.id === 'reorder' || tool.id === 'rotate' || tool.id === 'insert-blank' || tool.id === 'duplicate-pages' || tool.id === 'split-by-size' || tool.id === 'add-bookmarks' || tool.id === 'add-hyperlinks') && index === 0) {
-      setTotalPages(null);
-      setPageRangeWarning(null);
-      setPageRange('');
-      setPageOrder([]);
-      setPageRotations({});
-      setInsertPosition('end');
-      setNumberOfBlankPages(1);
-      setAfterPageNumber(1);
-      setDuplicatePageRange('');
-      setNumberOfCopies(1);
-      setMaxFileSize('10 MB');
-      setCustomSizeValue('10');
-      setCustomSizeUnit('MB');
-      setUseCustomSize(false);
-      setMinSizeBytes(null);
-      if (tool.id === 'add-bookmarks') {
-        setBookmarkRows([{ id: 'bm-1', title: 'Chapter 1', pageNumber: 1 }]);
-      }
-      if (tool.id === 'add-hyperlinks') {
-        setHyperlinkRows([
-          {
-            id: 'hl-1',
-            url: 'https://example.com',
-            label: 'Example',
-            pageNumber: 1,
-            rect: { x: 0.08, y: 0.88, w: 0.42, h: 0.07 },
-          },
-        ]);
-        setHyperlinkPreviewPage(1);
-        setSelectedHyperlinkId('hl-1');
-      }
-    setBookmarkLevel(1);
-    setBookmarkInfo(null);
-    setSignatureType('draw');
-    setSignatureData('');
-    setSignaturePage(1);
-    setSignatureX(0.5);
-    setSignatureY(0.5);
-    setTypedSignature('');
-    setSignatureFontSize(24);
-    setIsSignaturePadOpen(false);
-    }
+    if (isProcessingRef.current) return;
+    const remaining = files.filter((_, i) => i !== index);
+    setFiles(remaining);
+    // For a single-file tool (or the last file of a list) every per-file selection belongs to the
+    // removed document; for a multi-file list only the stale error goes away.
+    if (remaining.length === 0 || !config.acceptMultiple) resetToolState();
+    else setError(null);
+  };
+
+  /** Moves a file-list row (drag-and-drop or the up/down buttons); output order follows the list. */
+  const moveFile = (from: number, to: number) => {
+    if (isProcessingRef.current) return;
+    setFiles(prev => {
+      if (from === to || from < 0 || to < 0 || from >= prev.length || to >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
   };
 
   // Validate page range in real-time for split tool (with debounce)
   const validatePageRange = useCallback(async (range: string) => {
-    if (tool.id !== 'split' || !range.trim() || files.length === 0) {
+    if (tool.id !== 'split' || !range.trim() || files.length === 0 || !totalPages) {
       setPageRangeWarning(null);
       return;
     }
 
+    // The only selection that is not a split: ONE range covering the whole document. Several ranges
+    // that together cover every page (halves, "every N pages") are valid.
+    let groups: number[][] = [];
     try {
-      // Load PDF to get total pages (only once)
-      if (!totalPages) {
-        const { PDFDocument } = await import('pdf-lib');
-        const file = files[0];
-        const arrayBuffer = await file.arrayBuffer();
-        const pdf = await PDFDocument.load(arrayBuffer);
-        const total = pdf.getPageCount();
-        setTotalPages(total);
-      }
-
-      if (!totalPages) return;
-
-      // Parse and validate
-      const rangeParts = range.split(',').map(p => p.trim()).filter(p => p.length > 0);
-      const allSelectedPages = new Set<number>();
-
-      for (const part of rangeParts) {
-        try {
-          const pageIndices = parsePageRange(part, totalPages);
-          pageIndices.forEach(idx => allSelectedPages.add(idx));
-        } catch (err) {
-          // Ignore parsing errors during typing
-        }
-      }
-
-      // Check if all pages are selected
-      if (allSelectedPages.size === totalPages) {
-        setPageRangeWarning(`⚠️ You selected all ${totalPages} pages. Split requires selecting only some pages to create separate files. Please specify fewer pages.`);
-      } else if (allSelectedPages.size > totalPages * 0.9) {
-        setPageRangeWarning(`⚠️ You selected ${allSelectedPages.size} out of ${totalPages} pages. Consider selecting fewer pages for a meaningful split.`);
-      } else {
-        setPageRangeWarning(null);
-      }
-    } catch (err) {
+      groups = parsePageRangeGroups(range, totalPages);
+    } catch {
       // Ignore parsing errors during typing
+    }
+    if (groups.length === 1 && groups[0].length === totalPages) {
+      setPageRangeWarning(
+        tr('tools.settings.split.allPagesWarning', '⚠️ A single range covering all {n} pages would just copy the document. Add two or more ranges to split it.')
+          .replace('{n}', String(totalPages)),
+      );
+    } else {
       setPageRangeWarning(null);
     }
-  }, [tool.id, files, totalPages]);
+  }, [tool.id, files, totalPages, tr]);
 
   const handlePageRangeChange = (value: string) => {
     setPageRange(value);
@@ -626,7 +941,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
     if (tool.id === 'merge') {
       // Real merge PDF implementation
       if (files.length < 2) {
-        setError('Please add at least 2 PDF files to merge');
+        setError(tr('tools.view.validation.atLeast2Files', 'Please add at least 2 files'));
         return;
       }
 
@@ -634,14 +949,15 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       setError(null);
 
       try {
+        // Output order follows the file list (the user can reorder it above).
         const mergedBytes = await mergePdf(files);
-        console.log('Merge successful, bytes:', mergedBytes.length);
         setMergedPdfBytes(mergedBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        console.error('Error merging PDFs:', err);
-        setError(err instanceof Error ? err.message : 'Failed to merge PDF files. Please try again.');
+        const message = friendlyError(err, tr('tools.settings.merge.failed', 'Failed to merge the PDF files. Please try again.'));
+        // The lib names the input it could not open; keep that name in front of the localized text.
+        setError(err instanceof MergeInputError ? `${err.fileName}: ${message}` : message);
         setIsComplete(false);
         setMergedPdfBytes(null);
       } finally {
@@ -650,12 +966,12 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
     } else if (tool.id === 'split') {
       // Real split PDF implementation
       if (files.length === 0) {
-        setError('Please upload a PDF file to split');
+        setError(tr('tools.settings.split.uploadFirst', 'Please upload a PDF file to split.'));
         return;
       }
 
       if (!pageRange.trim()) {
-        setError('Please enter page ranges (e.g., "1-3, 5, 8-10")');
+        setError(tr('tools.view.validation.enterPageRanges', 'Please enter page ranges (e.g., "1-3, 5, 8-10")'));
         return;
       }
 
@@ -664,41 +980,23 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
 
       try {
         const file = files[0];
-        
-        // Load PDF to get total pages
-        const { PDFDocument } = await import('pdf-lib');
-        const arrayBuffer = await file.arrayBuffer();
-        const pdf = await PDFDocument.load(arrayBuffer);
-        const totalPages = pdf.getPageCount();
+        const total = (await loadPdfLib(file, { updateMetadata: false })).getPageCount();
 
-        // Parse page ranges - split by commas to get separate ranges
-        const rangeParts = pageRange.split(',').map(p => p.trim()).filter(p => p.length > 0);
-        const ranges: number[][] = [];
-        const allSelectedPages = new Set<number>();
+        // One output file per comma part; overlapping parts are allowed.
+        const ranges = parsePageRangeGroups(pageRange, total);
 
-        for (const part of rangeParts) {
-          const pageIndices = parsePageRange(part, totalPages);
-          if (pageIndices.length > 0) {
-            ranges.push(pageIndices);
-            pageIndices.forEach(idx => allSelectedPages.add(idx));
-          }
-        }
-        
-        if (ranges.length === 0) {
-          throw new Error('No valid pages found in the specified range');
+        // The only selection that is not a split: ONE range covering the whole document. Several
+        // ranges that together cover every page are a valid split.
+        if (ranges.length === 1 && ranges[0].length === total) {
+          setError(
+            tr('tools.settings.split.allPagesError', 'You selected all {n} pages in a single range, which would just copy the document. Add two or more ranges (for example 1-3 and 4-6) to split it. Pages you do not select are not included in any output file.')
+              .replace('{n}', String(total)),
+          );
+          setIsComplete(false);
+          setSplitPdfResults(null);
+          return;
         }
 
-        // Validation: Check if user selected all pages (which would just be the same file)
-        if (allSelectedPages.size === totalPages && ranges.length === 1) {
-          throw new Error(`You selected all ${totalPages} pages. To split a PDF, you need to select only some pages, not all of them. For example, use "1-5" to split pages 1-5 into one file, and the rest will remain.`);
-        }
-
-        // Validation: Check if only one range that covers all pages
-        if (ranges.length === 1 && ranges[0].length === totalPages) {
-          throw new Error(`You selected all ${totalPages} pages in one range. To split a PDF, specify multiple ranges separated by commas. For example: "1-3, 5-7" will create 2 separate files.`);
-        }
-
-        // Split PDF
         const splitResults = await splitPdf(file, ranges);
 
         // Generate filenames
@@ -710,21 +1008,14 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
           const filename = range.length === 1
             ? `${baseName}_page_${startPage}.pdf`
             : `${baseName}_pages_${startPage}-${endPage}.pdf`;
-          
           return { bytes, filename };
         });
 
-        console.log(`Split successful: ${results.length} files created`);
-        results.forEach((r, i) => {
-          console.log(`  File ${i + 1}: ${r.filename} (${r.bytes.length} bytes)`);
-        });
-        
         setSplitPdfResults(results);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        console.error('Error splitting PDF:', err);
-        setError(err instanceof Error ? err.message : 'Failed to split PDF. Please check your page ranges and try again.');
+        setError(friendlyError(err, tr('tools.settings.split.failed', 'Failed to split the PDF. Please check your page ranges and try again.')));
         setIsComplete(false);
         setSplitPdfResults(null);
       } finally {
@@ -733,12 +1024,12 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
     } else if (tool.id === 'delete-pages') {
       // Real delete pages implementation
       if (files.length === 0) {
-        setError('Please upload a PDF file to delete pages from');
+        setError(tr('tools.settings.delete.uploadFirst', 'Please upload a PDF file to delete pages from.'));
         return;
       }
 
       if (!pageRange.trim()) {
-        setError('Please select pages to delete');
+        setError(tr('tools.view.validation.selectPagesDelete', 'Please select pages to delete'));
         return;
       }
 
@@ -746,16 +1037,12 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       setError(null);
 
       try {
-        const file = files[0];
-        const pdfBytes = await deletePages(file, pageRange);
-        
-        console.log('Delete pages successful, bytes:', pdfBytes.length);
+        const pdfBytes = await deletePages(files[0], pageRange);
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        console.error('Error deleting pages:', err);
-        setError(err instanceof Error ? err.message : 'Failed to delete pages. Please try again.');
+        setError(friendlyError(err, tr('tools.settings.delete.failed', 'Failed to delete the pages. Please try again.')));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -764,12 +1051,12 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
     } else if (tool.id === 'extract-pages') {
       // Real extract pages implementation
       if (files.length === 0) {
-        setError('Please upload a PDF file to extract pages from');
+        setError(tr('tools.settings.extract.uploadFirst', 'Please upload a PDF file to extract pages from.'));
         return;
       }
 
       if (!pageRange.trim()) {
-        setError('Please select pages to extract');
+        setError(tr('tools.view.validation.selectPagesExtract', 'Please select pages to extract'));
         return;
       }
 
@@ -777,16 +1064,12 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       setError(null);
 
       try {
-        const file = files[0];
-        const pdfBytes = await extractPages(file, pageRange);
-        
-        console.log('Extract pages successful, bytes:', pdfBytes.length);
+        const pdfBytes = await extractPages(files[0], pageRange);
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        console.error('Error extracting pages:', err);
-        setError(err instanceof Error ? err.message : 'Failed to extract pages. Please try again.');
+        setError(friendlyError(err, tr('tools.settings.extract.failed', 'Failed to extract the pages. Please try again.')));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -809,28 +1092,14 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
 
       try {
         const file = files[0];
-        const { PDFDocument } = await import('pdf-lib');
-        const arrayBuffer = await file.arrayBuffer();
-        const sourcePdf = await PDFDocument.load(arrayBuffer);
-        
-        // Create new PDF with reordered pages
-        const newPdf = await PDFDocument.create();
-        
-        // Copy pages in new order
-        for (const originalIndex of pageOrder) {
-          const [copiedPage] = await newPdf.copyPages(sourcePdf, [originalIndex]);
-          newPdf.addPage(copiedPage);
-        }
-        
-        const pdfBytes = await newPdf.save();
-        
-        console.log('Reorder pages successful, bytes:', pdfBytes.length);
+        const pdfBytes = await reorderPages(file, pageOrder);
+
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
         console.error('Error reordering pages:', err);
-        setError(err instanceof Error ? err.message : 'Failed to reorder pages. Please try again.');
+        setError(friendlyError(err, tr('tools.settings.reorder.processError', 'Failed to reorder pages. Please try again.')));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -854,14 +1123,13 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       try {
         const file = files[0];
         const pdfBytes = await rotatePages(file, pageRotations);
-        
-        console.log('Rotate pages successful, bytes:', pdfBytes.length);
+
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
         console.error('Error rotating pages:', err);
-        setError(err instanceof Error ? err.message : 'Failed to rotate pages. Please try again.');
+        setError(friendlyError(err, tr('tools.settings.rotate.processError', 'Failed to rotate pages. Please try again.')));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -890,14 +1158,13 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       try {
         const file = files[0];
         const pdfBytes = await duplicatePages(file, duplicatePageRange, numberOfCopies);
-        
-        console.log('Duplicate pages successful, bytes:', pdfBytes.length);
+
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
         console.error('Error duplicating pages:', err);
-        setError(err instanceof Error ? err.message : 'Failed to duplicate pages. Please try again.');
+        setError(friendlyError(err, tr('tools.settings.duplicate-pages.processError', 'Failed to duplicate pages. Please try again.')));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -932,77 +1199,63 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
           insertPosition === 'after' ? afterPageNumber : undefined
         );
         
-        console.log('Insert blank pages successful, bytes:', pdfBytes.length);
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
         console.error('Error inserting blank pages:', err);
-        setError(err instanceof Error ? err.message : 'Failed to insert blank pages. Please try again.');
+        setError(friendlyError(err, tr('tools.settings.insert-blank.processError', 'Failed to insert blank pages. Please try again.')));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
         setIsProcessing(false);
       }
     } else if (tool.id === 'split-by-size') {
-      // Real split by size implementation
       if (files.length === 0) {
-        setError('Please upload a PDF file to split by size');
+        setError(tr('tools.splitBySize.noFile', 'Please upload a PDF file to split by size.'));
         return;
       }
 
-      // Determine which size to use (custom or preset)
-      const sizeToUse = useCustomSize 
+      // Custom or preset limit; parseSizeToBytes rejects garbage and limits that round to 0 bytes.
+      const sizeToUse = useCustomSize
         ? `${customSizeValue} ${customSizeUnit}`
         : maxFileSize;
-      
-      if (useCustomSize) {
-        // Validate custom size
-        const sizeNum = parseFloat(customSizeValue);
-        if (isNaN(sizeNum) || sizeNum <= 0) {
-          setError('Please enter a valid size number');
-          return;
-        }
-        
-        try {
-          const customSizeBytes = parseSizeToBytes(sizeToUse);
-          
-          if (minSizeBytes && customSizeBytes < minSizeBytes) {
-            const minSizeStr = formatBytes(minSizeBytes);
-            setError(`Size must be at least ${minSizeStr} (size of largest page). Please enter a larger value.`);
-            return;
-          }
-        } catch (err) {
-          setError('Invalid size. Please check your input.');
-          return;
-        }
+      let maxBytes: number;
+      try {
+        maxBytes = parseSizeToBytes(sizeToUse);
+      } catch {
+        setError(tr('tools.splitBySize.invalidSize', 'Invalid size'));
+        return;
       }
 
       setIsProcessing(true);
       setError(null);
+      setOversizedParts([]);
 
       try {
         const file = files[0];
-        const splitResults = await splitBySizeString(file, sizeToUse);
-        
-        // Generate filenames
-        const baseName = file.name.replace(/\.pdf$/i, '');
-        const results = splitResults.map((bytes, index) => {
-          const filename = `${baseName}_part_${index + 1}_of_${splitResults.length}.pdf`;
-          return { bytes, filename };
-        });
+        const { parts } = await splitBySizeDetailed(file, maxBytes);
 
-        console.log(`Split by size successful: ${results.length} files created`);
-        results.forEach((r, i) => {
-          console.log(`  File ${i + 1}: ${r.filename} (${formatBytes(r.bytes.length)})`);
-        });
-        
+        const baseName = file.name.replace(/\.pdf$/i, '');
+        const results = parts.map((part, index) => ({
+          bytes: part.bytes,
+          filename: `${baseName}_part_${index + 1}_of_${parts.length}.pdf`,
+        }));
+        // A page that alone exceeds the limit cannot be split further: say so instead of a silent "Done!".
+        setOversizedParts(
+          parts.flatMap((part, index) =>
+            part.oversized
+              ? [{ filename: results[index].filename, bytes: part.bytes.length, page: part.pageIndices[0] + 1 }]
+              : [],
+          ),
+        );
+
         setSplitPdfResults(results);
         setIsComplete(true);
         setError(null);
       } catch (err) {
         console.error('Error splitting PDF by size:', err);
-        setError(err instanceof Error ? err.message : 'Failed to split PDF by size. Please try again.');
+        setError(friendlyError(err, tr('tools.splitBySize.failed', 'Failed to split the PDF by size. Please try again.')));
         setIsComplete(false);
         setSplitPdfResults(null);
       } finally {
@@ -1016,15 +1269,15 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       }
 
       if (signatureType === 'type' && !typedSignature.trim()) {
-        setError('Please enter your signature text');
+        setError(tr('tools.view.validation.signatureText', 'Please enter your signature text'));
         return;
       } else if (signatureType !== 'type' && (!signatureData || signatureData.trim().length === 0)) {
-        setError('Please create or upload a signature');
+        setError(tr('tools.view.validation.signatureMissing', 'Please create or upload a signature'));
         return;
       }
 
       if (!signaturePage || signaturePage < 1) {
-        setError('Please select a page for the signature by clicking "Select Position on PDF"');
+        setError(tr('tools.view.validation.signaturePage', 'Please select a page for the signature by clicking "Select Position on PDF"'));
         return;
       }
 
@@ -1043,16 +1296,25 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
           y: signatureY,
           width: signatureWidthPts,
           height: signatureHeightPts,
-          fontSize: signatureType === 'type' ? signatureFontSize : undefined,
+          fontSize: signatureType === 'type' ? Math.max(8, Math.min(72, signatureFontSize)) : undefined,
         });
-        
-        console.log('Signing successful, bytes:', pdfBytes.length);
+
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        console.error('Error signing PDF:', err);
-        setError(err instanceof Error ? err.message : 'Failed to sign PDF. Please try again.');
+        const code = err && typeof err === 'object' ? (err as { code?: unknown }).code : undefined;
+        if (code === 'UNSUPPORTED_CHARACTERS') {
+          // DejaVu Sans covers Latin/Cyrillic/Greek; CJK, emoji and most other scripts are not drawable.
+          const chars = ((err as { characters?: string[] }).characters ?? []).slice(0, 10).join(' ');
+          setError(`${tr('tools.sign.errors.unsupportedCharacters', 'The typed signature contains characters that cannot be drawn in the PDF (Latin, Cyrillic and Greek letters are supported):')} ${chars}`);
+        } else if (code === 'UNICODE_FONT_UNAVAILABLE') {
+          setError(tr('tools.sign.errors.fontUnavailable', 'The font needed for this signature text could not be loaded. Check your connection and try again.'));
+        } else if (err instanceof Error && /exceeds total pages|Signature data is required|Page number must be|PNG or JPEG|signature image is not valid/.test(err.message)) {
+          setError(err.message);
+        } else {
+          setError(friendlyError(err, tr('tools.sign.errors.failed', 'Failed to sign PDF. Please try again.')));
+        }
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -1071,14 +1333,13 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       try {
         const file = files[0];
         const pdfBytes = await reversePageOrder(file);
-        
-        console.log('Reverse page order successful, bytes:', pdfBytes.length);
+
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
         console.error('Error reversing page order:', err);
-        setError(err instanceof Error ? err.message : 'Failed to reverse page order. Please try again.');
+        setError(friendlyError(err, tr('tools.settings.reverse-order.processError', 'Failed to reverse page order. Please try again.')));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -1105,14 +1366,12 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
           removeHiddenLayers: true,
           removeLinks: true,
         });
-        
-        console.log('Sanitization successful, bytes:', pdfBytes.length);
+
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        console.error('Error sanitizing PDF:', err);
-        setError(err instanceof Error ? err.message : 'Failed to sanitize PDF. Please try again.');
+        setError(friendlyError(err, tr('tools.sanitize.failed', 'Failed to clean the PDF. Please try again.')));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -1139,28 +1398,31 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
           file,
           redactions,
         });
-        
-        console.log('Redaction successful, bytes:', pdfBytes.length);
+
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        console.error('Error redacting PDF:', err);
-        setError(err instanceof Error ? err.message : 'Failed to redact PDF. Please try again.');
+        if (isRedactError(err)) {
+          setError(err.code === 'REDACT_NO_AREAS'
+            ? tr('tools.view.redact.errors.noAreas', 'No redaction areas selected. Draw at least one box first.')
+            : tr('tools.view.redact.errors.areasOutOfRange', 'Some selected areas are on pages this PDF does not have. Please select the areas again.'));
+        } else {
+          setError(friendlyError(err, tr('tools.view.redact.errors.failed', 'Failed to redact the PDF. Please try again.')));
+        }
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
         setIsProcessing(false);
       }
     } else if (tool.id === 'split-by-bookmarks') {
-      // Real split by bookmarks implementation
       if (files.length === 0) {
-        setError('Please upload a PDF file to split by bookmarks');
+        setError(tr('tools.splitByBookmarks.noFile', 'Please upload a PDF file to split by bookmarks.'));
         return;
       }
 
       if (!bookmarkInfo || !bookmarkInfo.hasBookmarks) {
-        setError('No bookmarks found in PDF. Please ensure your PDF has bookmarks/outline structure.');
+        setError(tr('tools.splitByBookmarks.notReady', 'The bookmarks of this PDF could not be read, so it cannot be split.'));
         return;
       }
 
@@ -1174,31 +1436,25 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
 
       try {
         const file = files[0];
-        const result = await splitByBookmarksSimple(file, bookmarkLevel);
-        
-        // Generate filenames based on bookmark titles
-        const baseName = file.name.replace(/\.pdf$/i, '');
-        const results = result.map((bytes, index) => {
-          // Use sanitized bookmark title or default name
-          const sanitizedTitle = bookmarkInfo.bookmarks?.[index]?.title
-            ?.replace(/[^a-zA-Z0-9\s-_]/g, '')
-            .trim()
-            .substring(0, 50) || `bookmark_${index + 1}`;
-          const filename = `${baseName}_${sanitizedTitle}.pdf`;
-          return { bytes, filename };
-        });
+        const { parts } = await splitByBookmarks(file, bookmarkLevel);
 
-        console.log(`Split by bookmarks successful: ${results.length} files created`);
-        results.forEach((r, i) => {
-          console.log(`  File ${i + 1}: ${r.filename} (${formatBytes(r.bytes.length)})`);
-        });
-        
+        // Each part is named after the bookmark it starts at (the lib returns them in page order);
+        // the leading part, if any, holds the pages before the first bookmark.
+        const baseName = file.name.replace(/\.pdf$/i, '');
+        const titles = parts.map((part) =>
+          part.isFrontMatter ? tr('tools.splitByBookmarks.frontMatter', 'Front matter') : part.title,
+        );
+        const filenames = buildPartFileNames(baseName, titles);
+        const results = parts.map((part, index) => ({ bytes: part.bytes, filename: filenames[index] }));
+
         setSplitPdfResults(results);
         setIsComplete(true);
         setError(null);
       } catch (err) {
         console.error('Error splitting PDF by bookmarks:', err);
-        setError(err instanceof Error ? err.message : 'Failed to split PDF by bookmarks. Please try again.');
+        const fallback = tr('tools.splitByBookmarks.failed', 'Failed to split the PDF by bookmarks. Please try again.');
+        // The lib's own messages ("No bookmarks found at level 4 ...") are written for users; keep them.
+        setError(friendlyError(err, err instanceof Error && !isPdfToolError(err) && err.message ? err.message : fallback));
         setIsComplete(false);
         setSplitPdfResults(null);
       } finally {
@@ -1212,12 +1468,12 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       }
 
       if (!certificateFile) {
-        setError('Please upload a certificate file (.pfx or .p12)');
+        setError(tr('tools.certificate.validation.certificate', 'Please upload a certificate file (.pfx or .p12)'));
         return;
       }
 
       if (!certificatePassword) {
-        setError('Please enter the certificate password');
+        setError(tr('tools.certificate.validation.password', 'Please enter the certificate password'));
         return;
       }
 
@@ -1232,23 +1488,25 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
           reason: certificateReason || undefined,
           location: certificateLocation || undefined,
         });
-        
-        console.log('Certificate signing successful, bytes:', pdfBytes.length);
+
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        console.error('Error signing PDF with certificate:', err);
-        setError(err instanceof Error ? err.message : 'Failed to sign PDF with certificate. Please try again.');
+        if (isCertificateSignError(err)) {
+          // Precise, localised reasons: wrong password, not a PKCS#12, EC key, expired, already signed...
+          setError(tr(`tools.certificate.errors.${err.code}`, err.message));
+        } else {
+          setError(friendlyError(err, tr('tools.certificate.errors.failed', 'Failed to sign PDF with certificate. Please try again.')));
+        }
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
         setIsProcessing(false);
       }
     } else if (tool.id === 'pdf-to-images') {
-      // Real PDF to images implementation
       if (files.length === 0) {
-        setError('Please upload a PDF file to convert');
+        setError(tr('tools.pdfToImages.uploadFirst', 'Please upload a PDF file to convert'));
         return;
       }
 
@@ -1263,14 +1521,14 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
           scale: imageScale,
           pageRange: pageRange || undefined,
         });
-        
-        console.log(`PDF to images successful: ${images.length} image(s) created`);
         setImageResults(images);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        console.error('Error converting PDF to images:', err);
-        setError(err instanceof Error ? err.message : 'Failed to convert PDF to images. Please try again.');
+        // The converter's own messages (page selection, canvas size) are user-facing; engine
+        // failures get the localized sentence, anything else the generic fallback.
+        const fallback = tr('tools.pdfToImages.failed', 'Failed to convert PDF to images. Please try again.');
+        setError(friendlyError(err, err instanceof Error && !isPdfToolError(err) && err.message ? err.message : fallback));
         setIsComplete(false);
         setImageResults(null);
         setExtractedImages(null);
@@ -1292,16 +1550,15 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
         const docxBytes = await pdfToWord(file, {
           pageRange: pageRange || undefined,
           preserveFormatting: true,
-          includeImages: false,
         });
-        
-        console.log('PDF to Word successful, bytes:', docxBytes.length);
         setProcessedPdfBytes(docxBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
         console.error('Error converting PDF to Word:', err);
-        setError(err instanceof Error ? err.message : 'Failed to convert PDF to Word. Please try again.');
+        setError(friendlyError(err, isPdfNoTextError(err)
+          ? tr('tools.settings.convertText.noText', NO_TEXT_MESSAGE)
+          : tr('tools.settings.convertText.failedWord', 'Failed to convert the PDF to Word. Please try again.')));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -1319,19 +1576,15 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
 
       try {
         const file = files[0];
-        const xlsxBytes = await pdfToExcel(file, {
-          pageRange: pageRange || undefined,
-          detectTables: true,
-          preserveFormatting: true,
-        });
-        
-        console.log('PDF to Excel successful, bytes:', xlsxBytes.length);
+        const xlsxBytes = await pdfToExcel(file, { pageRange: pageRange || undefined });
         setProcessedPdfBytes(xlsxBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
         console.error('Error converting PDF to Excel:', err);
-        setError(err instanceof Error ? err.message : 'Failed to convert PDF to Excel. Please try again.');
+        setError(friendlyError(err, isNoTextFoundError(err)
+          ? tr('tools.settings.pdfToExcel.noText', 'No selectable text was found in this PDF. If it is a scanned document, run OCR first and try again.')
+          : tr('tools.settings.pdfToExcel.failed', 'Failed to convert the PDF to Excel. Please try again.')));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -1354,14 +1607,14 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
           preserveLineBreaks: true,
           includePageNumbers: false,
         });
-        
-        console.log('PDF to Text successful, length:', text.length);
         setProcessedText(text);
         setIsComplete(true);
         setError(null);
       } catch (err) {
         console.error('Error converting PDF to Text:', err);
-        setError(err instanceof Error ? err.message : 'Failed to convert PDF to Text. Please try again.');
+        setError(friendlyError(err, isPdfNoTextError(err)
+          ? tr('tools.settings.convertText.noText', NO_TEXT_MESSAGE)
+          : tr('tools.settings.convertText.failedText', 'Failed to extract text from the PDF. Please try again.')));
         setIsComplete(false);
         setProcessedText(null);
       } finally {
@@ -1381,19 +1634,18 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
         const file = files[0];
         const csvFiles = await pdfToCsv(file, {
           pageRange: pageRange || undefined,
-          detectTables: true,
-          delimiter: ',',
-          quoteChar: '"',
-          separateFiles: false, // Combine all pages into one CSV
+          delimiter: csvDelimiter,
+          quoteChar: csvQuoteChar,
+          separateFiles: csvSeparateFiles,
         });
-        
-        console.log('PDF to CSV successful, files:', csvFiles.length);
         setProcessedCsvFiles(csvFiles);
         setIsComplete(true);
         setError(null);
       } catch (err) {
         console.error('Error converting PDF to CSV:', err);
-        setError(err instanceof Error ? err.message : 'Failed to convert PDF to CSV. Please try again.');
+        setError(friendlyError(err, isNoTextFoundError(err)
+          ? tr('tools.settings.pdfToCsv.noText', 'No selectable text was found in this PDF. If it is a scanned document, run OCR first and try again.')
+          : tr('tools.settings.pdfToCsv.failed', 'Failed to convert the PDF to CSV. Please try again.')));
         setIsComplete(false);
         setProcessedCsvFiles(null);
       } finally {
@@ -1410,14 +1662,16 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
         const file = files[0];
         const html = await pdfToHtml(file, {
           pageRange: pageRange || undefined,
-          includeImages: false,
           preserveFormatting: true,
         });
         setProcessedText(html);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to convert PDF to HTML. Please try again.');
+        console.error('Error converting PDF to HTML:', err);
+        setError(friendlyError(err, isPdfNoTextError(err)
+          ? tr('tools.settings.convertText.noText', NO_TEXT_MESSAGE)
+          : tr('tools.settings.convertText.failedHtml', 'Failed to convert the PDF to HTML. Please try again.')));
         setIsComplete(false);
         setProcessedText(null);
       } finally {
@@ -1441,7 +1695,10 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to convert PDF to Markdown. Please try again.');
+        console.error('Error converting PDF to Markdown:', err);
+        setError(friendlyError(err, isPdfNoTextError(err)
+          ? tr('tools.settings.convertText.noText', NO_TEXT_MESSAGE)
+          : tr('tools.settings.convertText.failedMarkdown', 'Failed to convert the PDF to Markdown. Please try again.')));
         setIsComplete(false);
         setProcessedText(null);
       } finally {
@@ -1456,16 +1713,15 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       setError(null);
       try {
         const file = files[0];
-        const pptxBytes = await pdfToPptx(file, {
-          pageRange: pageRange || undefined,
-          slideLayout: 'full',
-          includeText: true,
-        });
+        const pptxBytes = await pdfToPptx(file, { pageRange: pageRange || undefined, slideSize: pptxSlideSize });
         setProcessedPdfBytes(pptxBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to convert PDF to PowerPoint. Please try again.');
+        console.error('Error converting PDF to PowerPoint:', err);
+        setError(friendlyError(err, isPageRenderError(err)
+          ? tr('tools.settings.pdfToPptx.renderFailed', 'Page {page} could not be rendered, so the presentation was not created. Try a different page range.').replace('{page}', String(err.pageNumber))
+          : tr('tools.settings.pdfToPptx.failed', 'Failed to convert the PDF to PowerPoint. Please try again.')));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -1552,16 +1808,24 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       setError(null);
       try {
         const file = files[0];
-        const pdfBytes = await compressPdf(file, {
+        // Metadata is never dropped: the few bytes it saves are not worth losing document properties.
+        const result = await compressPdfDetailed(file, {
           quality: compressionLevel,
-          removeMetadata: compressionLevel === 'high', // Remove metadata for high compression
+          removeMetadata: false,
           optimizeImages: true,
         });
-        setProcessedPdfBytes(pdfBytes);
+        setProcessedPdfBytes(result.bytes);
+        setEnhanceStats({
+          originalSize: result.originalSize,
+          resultSize: result.compressedSize,
+          unchanged: result.unchanged,
+          imagesFound: result.images.found,
+          imagesChanged: result.images.recoded,
+        });
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to compress PDF. Please try again.');
+        setError(friendlyError(err, tr('tools.view.compress.failed', 'Failed to compress PDF. Please try again.')));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -1577,7 +1841,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       try {
         const file = files[0];
         if (watermarks.length === 0) {
-          setError('Please add at least one watermark');
+          setError(tr('tools.settings.add-watermark.errors.none', 'Please add at least one watermark'));
           setIsProcessing(false);
           return;
         }
@@ -1594,7 +1858,29 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
           localStorage.removeItem('pdfeditor_watermarks');
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to add watermark. Please try again.');
+        const wmKey = 'tools.settings.add-watermark.errors';
+        const code = err && typeof err === 'object' ? (err as { code?: unknown }).code : undefined;
+        if (isWatermarkError(err)) {
+          // Validation errors name the watermark (1-based, as the card lists them) so the user knows which one to fix.
+          const suffix: Record<typeof err.code, string> = {
+            WATERMARK_NONE: 'none',
+            WATERMARK_NO_TEXT: 'noText',
+            WATERMARK_NO_IMAGE: 'noImage',
+            WATERMARK_UNSUPPORTED_IMAGE: 'unsupportedImage',
+            WATERMARK_NO_PAGES: err.index ? 'noPages' : 'noPagesAny',
+          };
+          setError(tr(`${wmKey}.${suffix[err.code]}`, err.message).replace('{n}', String(err.index ?? '')));
+        } else if (code === 'UNSUPPORTED_CHARACTERS') {
+          const chars = (err as { characters?: string[] }).characters ?? [];
+          setError(
+            tr(`${wmKey}.unsupportedCharacters`, 'The watermark text contains characters that cannot be drawn: {chars}. Remove them and try again.')
+              .replace('{chars}', chars.join(' ')),
+          );
+        } else if (code === 'UNICODE_FONT_UNAVAILABLE') {
+          setError(tr(`${wmKey}.fontUnavailable`, 'The font needed for this text could not be loaded. Check your connection and try again.'));
+        } else {
+          setError(friendlyError(err, tr(`${wmKey}.generic`, 'Failed to add watermark. Please try again.')));
+        }
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -1609,17 +1895,41 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       setError(null);
       try {
         const file = files[0];
+        const pnKey = 'tools.settings.page-numbers';
+        // The "Page N" words are localised, so the format template comes from the locale file.
+        const formatTemplate: Record<PageNumberFormatKey, string> = {
+          number: PAGE_NUMBER_FORMATS.number,
+          pageNumber: tr(`${pnKey}.formatTemplate.pageNumber`, PAGE_NUMBER_FORMATS.pageNumber),
+          numberOfTotal: PAGE_NUMBER_FORMATS.numberOfTotal,
+          pageNumberOfTotal: tr(`${pnKey}.formatTemplate.pageNumberOfTotal`, PAGE_NUMBER_FORMATS.pageNumberOfTotal),
+        };
+        const clampInt = (raw: string, min: number, max: number, fallback: number) => {
+          const n = parseInt(raw, 10);
+          return Number.isNaN(n) ? fallback : Math.min(max, Math.max(min, n));
+        };
         const pdfBytes = await addPageNumbers(file, {
           position: pageNumberPosition,
-          format: '{page}',
+          format: formatTemplate[pageNumberFormat],
           startNumber: pageNumberStart,
+          fontSize: clampInt(pageNumberFontSize, PAGE_NUMBER_FONT_SIZE.min, PAGE_NUMBER_FONT_SIZE.max, PAGE_NUMBER_FONT_SIZE.default),
+          skipFirst: clampInt(pageNumberSkipFirst, 0, 10000, 0),
+          margin: clampInt(pageNumberMargin, PAGE_NUMBER_MARGIN.min, PAGE_NUMBER_MARGIN.max, PAGE_NUMBER_MARGIN.default),
           pageRange: pageRange || undefined,
         });
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to add page numbers. Please try again.');
+        const pnKey = 'tools.settings.page-numbers.errors';
+        const code = err && typeof err === 'object' ? (err as { code?: unknown }).code : undefined;
+        if (code === 'UNSUPPORTED_CHARACTERS') {
+          const chars = (err as { characters?: string[] }).characters ?? [];
+          setError(tr(`${pnKey}.unsupportedCharacters`, 'The number format contains characters that cannot be drawn: {chars}.').replace('{chars}', chars.join(' ')));
+        } else if (code === 'UNICODE_FONT_UNAVAILABLE') {
+          setError(tr(`${pnKey}.fontUnavailable`, 'The font needed for this format could not be loaded. Check your connection and try again.'));
+        } else {
+          setError(friendlyError(err, tr(`${pnKey}.generic`, 'Failed to add page numbers. Please try again.')));
+        }
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -1630,19 +1940,55 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
         setError('Please upload a PDF file');
         return;
       }
+      const marginValues = {
+        top: parseLengthInput(cropMargins.top),
+        right: parseLengthInput(cropMargins.right),
+        bottom: parseLengthInput(cropMargins.bottom),
+        left: parseLengthInput(cropMargins.left),
+      };
+      const marginList = Object.values(marginValues);
+      if (marginList.some((v) => !Number.isFinite(v) || v < 0)) {
+        setError(tr('tools.settings.crop.errorInvalidMargin', 'Crop margins must be numbers of 0 or more.'));
+        return;
+      }
+      if (marginList.every((v) => v === 0)) {
+        setError(tr('tools.settings.crop.errorNoMargins', 'Enter at least one crop margin greater than 0.'));
+        return;
+      }
+      if (!cropAllPages && !pageRange.trim()) {
+        setError(tr('tools.settings.crop.errorNoPages', 'Select at least one page to crop.'));
+        return;
+      }
       setIsProcessing(true);
       setError(null);
       try {
         const file = files[0];
         const pdfBytes = await cropPages(file, {
-          pageRange: pageRange || undefined,
-          margins: { top: 0, right: 0, bottom: 0, left: 0 }, // Should come from UI
+          pageRange: cropAllPages ? undefined : pageRange,
+          margins: {
+            top: toPoints(marginValues.top, cropUnit),
+            right: toPoints(marginValues.right, cropUnit),
+            bottom: toPoints(marginValues.bottom, cropUnit),
+            left: toPoints(marginValues.left, cropUnit),
+          },
         });
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to crop pages. Please try again.');
+        const fallback = tr('tools.settings.crop.failed', 'Failed to crop pages. Please try again.');
+        if (err instanceof CropMarginsError && err.code === 'MARGINS_TOO_LARGE') {
+          setError(
+            tr('tools.settings.crop.errorTooLarge', 'The crop margins are larger than page {page} ({width} × {height} mm). Reduce them so part of the page remains.')
+              .replace('{page}', String(err.pageNumber))
+              .replace('{width}', String(err.pageWidthMm))
+              .replace('{height}', String(err.pageHeightMm)),
+          );
+        } else if (err instanceof CropMarginsError) {
+          setError(tr('tools.settings.crop.errorInvalidMargin', 'Crop margins must be numbers of 0 or more.'));
+        } else {
+          setError(friendlyError(err, fallback));
+        }
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -1653,20 +1999,39 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
         setError('Please upload a PDF file');
         return;
       }
+      let customSize: { width: number; height: number } | undefined;
+      if (resizePreset === 'custom') {
+        const w = parseLengthInput(resizeCustomWidth);
+        const h = parseLengthInput(resizeCustomHeight);
+        if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
+          setError(tr('tools.settings.resize.errorCustomSize', 'Enter a valid width and height greater than 0 for the custom size.'));
+          return;
+        }
+        customSize = { width: toPoints(w, resizeUnit), height: toPoints(h, resizeUnit) };
+      }
       setIsProcessing(true);
       setError(null);
       try {
         const file = files[0];
         const pdfBytes = await resizePages(file, {
-          pageSize: 'A4', // Should come from UI
+          pageSize: resizePreset,
+          customSize,
           pageRange: pageRange || undefined,
           scaleContent: true,
+          orientation: resizeOrientation,
         });
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to resize pages. Please try again.');
+        const fallback = tr('tools.settings.resize.failed', 'Failed to resize pages. Please try again.');
+        if (err instanceof ResizeSizeError && err.code === 'SIZE_OUT_OF_RANGE') {
+          setError(tr('tools.settings.resize.errorSizeRange', 'The custom page size must be between 1 mm and 5080 mm (3 to 14400 pt) in width and height.'));
+        } else if (err instanceof ResizeSizeError) {
+          setError(tr('tools.settings.resize.errorCustomSize', 'Enter a valid width and height greater than 0 for the custom size.'));
+        } else {
+          setError(friendlyError(err, fallback));
+        }
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -1677,19 +2042,23 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
         setError('Please upload a PDF file');
         return;
       }
+      if (!flattenFormsOpt && !flattenAnnotationsOpt) {
+        setError(tr('tools.settings.flatten.errorNothing', 'Select at least one thing to flatten.'));
+        return;
+      }
       setIsProcessing(true);
       setError(null);
       try {
         const file = files[0];
         const pdfBytes = await flattenPdf(file, {
-          flattenForms: true,
-          flattenAnnotations: true,
+          flattenForms: flattenFormsOpt,
+          flattenAnnotations: flattenAnnotationsOpt,
         });
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to flatten PDF. Please try again.');
+        setError(friendlyError(err, tr('tools.settings.flatten.failed', 'Failed to flatten PDF. Please try again.')));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -1719,7 +2088,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       }
     } else if (tool.id === 'extract-images') {
       if (files.length === 0) {
-        setError('Please upload a PDF file');
+        setError(tr('tools.extractImages.uploadFirst', 'Please upload a PDF file'));
         return;
       }
       setIsProcessing(true);
@@ -1730,16 +2099,24 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
           pageRange: pageRange || undefined,
           format: extractImageFormat,
         });
+        if (images.length === 0) {
+          // A text-only PDF is not a success: say so instead of a Done card with a dead button.
+          setError(tr('tools.extractImages.noneFound', 'No embedded images were found in this PDF. Use “PDF to Images” to convert whole pages into pictures instead.'));
+          setIsComplete(false);
+          setImageResults(null);
+          setExtractedImages(null);
+          return;
+        }
         setExtractedImages(images);
-        setImageResults(images.map(img => ({ 
-          dataUrl: img.dataUrl, 
+        setImageResults(images.map(img => ({
+          dataUrl: img.dataUrl,
           pageNumber: img.pageNumber,
           filename: `image_${img.pageNumber}_${img.index}.${img.format.toLowerCase()}`,
         })));
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to extract images. Please try again.');
+        setError(friendlyError(err, tr('tools.extractImages.failed', 'Failed to extract images. Please try again.')));
         setIsComplete(false);
         setImageResults(null);
         setExtractedImages(null);
@@ -1755,12 +2132,19 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       setError(null);
       try {
         const file = files[0];
-        const pdfBytes = await removeImages(file);
-        setProcessedPdfBytes(pdfBytes);
+        const result = await removeImagesDetailed(file);
+        setProcessedPdfBytes(result.bytes);
+        setEnhanceStats({
+          originalSize: result.originalSize,
+          resultSize: result.resultSize,
+          unchanged: false,
+          imagesFound: result.imagesRemoved + result.inlineImagesRemoved,
+          imagesChanged: result.imagesRemoved + result.inlineImagesRemoved,
+        });
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to remove images. Please try again.');
+        setError(friendlyError(err, tr('tools.view.remove-images.failed', 'Failed to remove images. Please try again.')));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -1775,15 +2159,22 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       setError(null);
       try {
         const file = files[0];
-        const pdfBytes = await optimizeImages(file, {
+        const result = await optimizeImagesDetailed(file, {
           quality: optimizeImageQuality / 100,
           maxResolution: OPTIMIZE_PROFILE_MAX_RES[optimizeTargetProfile],
         });
-        setProcessedPdfBytes(pdfBytes);
+        setProcessedPdfBytes(result.bytes);
+        setEnhanceStats({
+          originalSize: result.originalSize,
+          resultSize: result.optimizedSize,
+          unchanged: result.unchanged,
+          imagesFound: result.images.found,
+          imagesChanged: result.images.recoded,
+        });
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to optimize images. Please try again.');
+        setError(friendlyError(err, tr('tools.optimizeImages.failed', 'Failed to optimize images. Please try again.')));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -1799,7 +2190,8 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       try {
         const file = files[0];
         const text = qrContent.trim();
-        if (!text) {
+        // The input starts as "https://"; a bare scheme would be stamped as a useless code.
+        if (isBlankQrContent(text)) {
           setError(tr('tools.qrCode.errorEmpty', 'Please enter text or a URL for the QR code'));
           setIsProcessing(false);
           return;
@@ -1814,7 +2206,8 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to add QR code. Please try again.');
+        const fallback = tr('tools.qrCode.errorFailed', 'Failed to add QR code. Please try again.');
+        setError(isQrCodeError(err) ? qrErrorMessage(err, tr, fallback) : friendlyError(err, fallback));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -1847,7 +2240,8 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to add barcode. Please try again.');
+        const fallback = tr('tools.barcode.errorFailed', 'Failed to add barcode. Please try again.');
+        setError(isBarcodeError(err) ? barcodeErrorMessage(err, tr, fallback) : friendlyError(err, fallback));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -1858,10 +2252,6 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
         setError('Please upload a PDF file');
         return;
       }
-      if (!totalPages) {
-        setError(tr('tools.bookmarks.errorNoPages', 'Could not read the PDF page count. Please re-upload the file.'));
-        return;
-      }
       if (bookmarkRows.length === 0) {
         setError(tr('tools.bookmarks.errorEmpty', 'Add at least one bookmark.'));
         return;
@@ -1870,16 +2260,20 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       setError(null);
       try {
         const file = files[0];
-        const bookmarks = bookmarkRows.map((r) => ({
+        // No page count means the upload could not be opened; the lib then raises the same friendly error.
+        const clampPage = (n: number) => (totalPages ? Math.min(Math.max(1, n), totalPages) : Math.max(1, n));
+        const bookmarks = buildBookmarkTree(bookmarkRows.map((r) => ({
           title: r.title.trim() || tr('tools.bookmarks.untitled', 'Untitled'),
-          pageNumber: Math.min(Math.max(1, r.pageNumber), totalPages),
-        }));
+          pageNumber: clampPage(Number.isFinite(r.pageNumber) ? Math.floor(r.pageNumber) : 1),
+          level: r.level,
+        })));
+        // The editor started from the file's own outline, so writing it back is the "edit".
         const pdfBytes = await addBookmarks(file, { bookmarks, replaceExisting: true });
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to add bookmarks. Please try again.');
+        setError(friendlyError(err, tr('tools.bookmarks.errorFailed', 'Failed to add bookmarks. Please try again.')));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -1890,38 +2284,50 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
         setError('Please upload a PDF file');
         return;
       }
-      if (!totalPages) {
-        setError(tr('tools.hyperlinks.errorNoPages', 'Could not read the PDF page count. Please re-upload the file.'));
-        return;
-      }
       if (hyperlinkRows.length === 0) {
         setError(tr('tools.hyperlinks.errorEmpty', 'Add at least one link.'));
         return;
       }
       setIsProcessing(true);
       setError(null);
+      setHyperlinkWarning(null);
       try {
         const file = files[0];
-        const hyperlinks = hyperlinkRows.map((row) => {
+        const clampPage = (n: number) => (totalPages ? Math.min(Math.max(1, n), totalPages) : Math.max(1, n));
+        const hyperlinks = hyperlinkRows.map((row, i) => {
           const u = normalizeUrl(row.url.trim());
+          if (!u) {
+            throw new Error(tr('tools.hyperlinks.errorUrl', 'Each link needs a valid URL (http(s) or mailto).'));
+          }
+          if (!/^https?:\/\//i.test(u) && !/^mailto:/i.test(u)) {
+            throw new Error(tr('tools.hyperlinks.errorScheme', 'Unsupported URL scheme: {url}. Use http(s) or mailto:.').replace('{url}', u));
+          }
+          // A row still at its "https://" default must not become a dead link.
+          if (!isValidLinkUrl(u)) {
+            throw new Error(tr('tools.hyperlinks.errorUrlRow', 'Link {n} needs a valid URL (http(s) or mailto).').replace('{n}', String(i + 1)));
+          }
           return {
             url: u,
-            pageNumber: Math.min(Math.max(1, row.pageNumber), totalPages),
+            pageNumber: clampPage(Number.isFinite(row.pageNumber) ? Math.floor(row.pageNumber) : 1),
             label: row.label.trim(),
             rect: clampHyperlinkRect(row.rect),
           };
         });
-        for (const h of hyperlinks) {
-          if (!h.url) {
-            throw new Error(tr('tools.hyperlinks.errorUrl', 'Each link needs a valid URL.'));
-          }
-        }
-        const pdfBytes = await addHyperlinks(file, { hyperlinks });
+        const pdfBytes = await addHyperlinks(file, {
+          hyperlinks,
+          onWarning: (w) =>
+            setHyperlinkWarning(
+              tr('tools.hyperlinks.labelWarning', 'Some label characters cannot be drawn and were replaced with “?”: {chars}').replace(
+                '{chars}',
+                w.characters.join(' '),
+              ),
+            ),
+        });
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to add hyperlinks. Please try again.');
+        setError(friendlyError(err, tr('tools.hyperlinks.errorFailed', 'Failed to add hyperlinks. Please try again.')));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -1932,18 +2338,20 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
         setError('Please upload a PDF file');
         return;
       }
+      if (attachmentFiles.length === 0) {
+        setError(tr('tools.attachments.errorEmpty', 'Add at least one file to embed.'));
+        return;
+      }
       setIsProcessing(true);
       setError(null);
       try {
         const file = files[0];
-        const pdfBytes = await addAttachments(file, {
-          attachments: [], // Should come from UI
-        });
+        const pdfBytes = await addAttachments(file, { attachments: attachmentFiles });
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to add attachments. Please try again.');
+        setError(friendlyError(err, tr('tools.attachments.errorFailed', 'Failed to embed the files. Please try again.')));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -2285,18 +2693,24 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       }
       setIsProcessing(true);
       setError(null);
+      setRasterProgress(null);
       try {
         const file = files[0];
-        const pdfBytes = await grayscalePdf(file);
+        const pdfBytes = await grayscalePdf(file, {
+          method: grayscaleMethod,
+          dpi: rasterDpi,
+          onProgress: (done, total) => setRasterProgress({ done, total }),
+        });
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to convert to grayscale. Please try again.');
+        setError(friendlyError(err, tr('tools.settings.grayscale.failed', 'Failed to convert to grayscale. Please try again.')));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
         setIsProcessing(false);
+        setRasterProgress(null);
       }
     } else if (tool.id === 'invert-colors') {
       if (files.length === 0) {
@@ -2305,54 +2719,63 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       }
       setIsProcessing(true);
       setError(null);
+      setRasterProgress(null);
       try {
         const file = files[0];
-        const pdfBytes = await invertColors(file);
+        const pdfBytes = await invertColors(file, {
+          mode: invertMode,
+          dpi: rasterDpi,
+          onProgress: (done, total) => setRasterProgress({ done, total }),
+        });
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to invert colors. Please try again.');
+        setError(friendlyError(err, tr('tools.settings.invert-colors.failed', 'Failed to invert colors. Please try again.')));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
         setIsProcessing(false);
+        setRasterProgress(null);
       }
     } else if (tool.id === 'remove-annotations') {
       if (files.length === 0) {
         setError('Please upload a PDF file');
         return;
       }
+      if (removeAnnotationGroups.length === 0) {
+        setError(tr('tools.settings.remove-annotations.errorNothing', 'Select at least one annotation type to remove.'));
+        return;
+      }
       setIsProcessing(true);
       setError(null);
       try {
         const file = files[0];
-        const pdfBytes = await removeAnnotations(file);
+        const pdfBytes = await removeAnnotations(file, { groups: removeAnnotationGroups });
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to remove annotations. Please try again.');
+        setError(friendlyError(err, tr('tools.settings.remove-annotations.failed', 'Failed to remove annotations. Please try again.')));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
         setIsProcessing(false);
       }
     } else if (tool.id === 'images-to-pdf') {
-      // Real images to PDF implementation
       if (files.length === 0) {
-        setError('Please upload at least one image file');
+        setError(tr('tools.imagesToPdf.uploadFirst', 'Please upload at least one image file'));
         return;
       }
 
       // Validate that all files are images
       const invalidFiles = files.filter(
-        file => !file.type.startsWith('image/') && 
-        !file.name.match(/\.(png|jpg|jpeg|webp|gif|bmp)$/i)
+        file => !file.type.startsWith('image/') &&
+        !file.name.match(/\.(png|jpe?g|jfif|webp|gif|bmp|avif|heic|heif|svg|tiff?|ico)$/i)
       );
-      
+
       if (invalidFiles.length > 0) {
-        setError(`Invalid image files: ${invalidFiles.map(f => f.name).join(', ')}`);
+        setError(tr('tools.imagesToPdf.invalidFiles', 'These files are not images: {names}').replace('{names}', invalidFiles.map(f => f.name).join(', ')));
         return;
       }
 
@@ -2360,20 +2783,20 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       setError(null);
 
       try {
+        // `files` is the list as the user ordered it (drag / move buttons): page order follows it.
         const pdfBytes = await imagesToPdf(files, {
           pageSize: 'A4',
           orientation: 'portrait',
           fitToPage: true,
           margin: 0,
         });
-        
-        console.log('Images to PDF successful, bytes:', pdfBytes.length);
         setProcessedPdfBytes(pdfBytes);
         setIsComplete(true);
         setError(null);
       } catch (err) {
-        console.error('Error converting images to PDF:', err);
-        setError(err instanceof Error ? err.message : 'Failed to convert images to PDF. Please try again.');
+        // The converter names the failing file in its message; keep that over the generic text.
+        const fallback = tr('tools.imagesToPdf.failed', 'Failed to convert images to PDF. Please try again.');
+        setError(friendlyError(err, err instanceof Error && err.message ? err.message : fallback));
         setIsComplete(false);
         setProcessedPdfBytes(null);
       } finally {
@@ -2390,71 +2813,18 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
   };
 
   const handleReset = () => {
+    uploadSeqRef.current++;
     setFiles([]);
-    setIsComplete(false);
     setIsProcessing(false);
+    setIsComplete(false);
     setMergedPdfBytes(null);
     setSplitPdfResults(null);
     setProcessedPdfBytes(null);
     setProcessedText(null);
     setProcessedCsvFiles(null);
-    setPageRange('');
-    setError(null);
-    setTotalPages(null);
-    setPageRangeWarning(null);
-    setPageOrder([]);
-    setPageRotations({});
-    setInsertPosition('end');
-    setNumberOfBlankPages(1);
-    setAfterPageNumber(1);
-    setDuplicatePageRange('');
-    setNumberOfCopies(1);
-    setMaxFileSize('10 MB');
-    setSignatureType('draw');
-    setSignatureData('');
-    setSignaturePage(1);
-    setSignatureX(0.5);
-    setSignatureY(0.5);
-    setTypedSignature('');
-    setSignatureFontSize(24);
-    setSignatureWidthPts(200);
-    setSignatureHeightPts(80);
-    setIsSignaturePadOpen(false);
-    setIsPositionSelectorOpen(false);
-    setIsRedactSelectorOpen(false);
-    setRedactions([]);
-    setCertificateFile(null);
-    setCertificatePassword('');
-    setCertificateReason('');
-    setCertificateLocation('');
-    setImageFormat('PNG');
-    setImageQuality(0.92);
-    setImageScale(2);
     setImageResults(null);
-    setQrContent('https://');
-    setQrSizeMm(30);
-    setQrPosition({ x: 0.88, y: 0.9 });
-    setQrPageRange('');
-    setQrPreviewPage(1);
-    setBarcodeData('1234567890128');
-    setBarcodeFormat('CODE128');
-    setBarcodePosition({ x: 0.5, y: 0.92 });
-    setBarcodeWidthMm(55);
-    setBarcodeHeightMm(18);
-    setBarcodePageRange('');
-    setBarcodePreviewPage(1);
-    setBookmarkRows([{ id: 'bm-1', title: 'Chapter 1', pageNumber: 1 }]);
-    setHyperlinkRows([
-      {
-        id: 'hl-1',
-        url: 'https://example.com',
-        label: 'Example',
-        pageNumber: 1,
-        rect: { x: 0.08, y: 0.88, w: 0.42, h: 0.07 },
-      },
-    ]);
-    setHyperlinkPreviewPage(1);
-    setSelectedHyperlinkId('hl-1');
+    setError(null);
+    resetToolState();
   };
 
   const handleDownload = async () => {
@@ -2704,7 +3074,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       try {
         // Download as ZIP if multiple images, otherwise download single image
         if (imageResults.length > 1) {
-          await downloadImagesAsZip(imageResults);
+          await downloadImagesAsZip(imageResults, files[0] ? imageBaseName(files[0].name) : undefined);
         } else {
           // Single image download
           const link = document.createElement('a');
@@ -2716,8 +3086,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
           document.body.removeChild(link);
         }
       } catch (err) {
-        console.error('Error downloading images:', err);
-        setError('Failed to download images. Please try again.');
+        setError(friendlyError(err, tr('tools.pdfToImages.downloadFailed', 'Failed to download images. Please try again.')));
       }
     } else if (tool.id === 'images-to-pdf') {
       if (!processedPdfBytes) {
@@ -2727,18 +3096,17 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       }
       
       // Generate filename from input files
-      const baseName = files.length > 0 
-        ? files[0].name.replace(/\.(png|jpg|jpeg|webp|gif|bmp)$/i, '')
+      const baseName = files.length > 0
+        ? files[0].name.replace(/\.(png|jpe?g|jfif|webp|gif|bmp|avif|heic|heif|svg|tiff?|ico)$/i, '')
         : 'combined';
       const filename = files.length === 1
         ? `${baseName}.pdf`
         : `${baseName}_combined.pdf`;
-      
+
       try {
         downloadImagesPdf(processedPdfBytes, filename);
       } catch (err) {
-        console.error('Error downloading PDF:', err);
-        setError('Failed to download PDF. Please try again.');
+        setError(friendlyError(err, tr('tools.imagesToPdf.downloadFailed', 'Failed to download PDF. Please try again.')));
       }
     } else if (tool.id === 'pdf-to-word') {
       if (!processedPdfBytes) {
@@ -2892,53 +3260,13 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
         return;
       }
       const baseName = files.length > 0 ? files[0].name.replace(/\.pdf$/i, '') : 'extracted';
-      
+
       try {
-        // Convert images to the selected format if needed
-        const imagesToDownload = await Promise.all(
-          extractedImages.map(async (img) => {
-            // If format matches, use as is
-            if (img.format === extractImageFormat) {
-              return img;
-            }
-            
-            // Otherwise, convert the image to the selected format
-            const imgElement = document.createElement('img');
-            imgElement.src = img.dataUrl;
-            
-            await new Promise((resolve, reject) => {
-              imgElement.onload = resolve;
-              imgElement.onerror = reject;
-            });
-            
-            const canvas = document.createElement('canvas');
-            canvas.width = imgElement.width;
-            canvas.height = imgElement.height;
-            const ctx = canvas.getContext('2d');
-            
-            if (!ctx) {
-              throw new Error('Could not get canvas context');
-            }
-            
-            ctx.drawImage(imgElement, 0, 0);
-            
-            const convertedDataUrl = canvas.toDataURL(
-              extractImageFormat === 'JPEG' ? 'image/jpeg' : 'image/png',
-              extractImageFormat === 'JPEG' ? 0.92 : undefined
-            );
-            
-            return {
-              dataUrl: convertedDataUrl,
-              pageNumber: img.pageNumber,
-              index: img.index,
-              format: extractImageFormat,
-            };
-          })
-        );
-        
-        await downloadExtractedImages(imagesToDownload, baseName);
+        // Images were encoded in the chosen format during extraction (the format buttons are
+        // hidden once the result is shown), so they go straight into the ZIP.
+        await downloadExtractedImages(extractedImages, baseName);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to download images. Please try again.');
+        setError(friendlyError(err, tr('tools.pdfToImages.downloadFailed', 'Failed to download images. Please try again.')));
       }
     } else if (tool.id === 'remove-images' || tool.id === 'optimize-images' || tool.id === 'add-qr-code' ||
                tool.id === 'add-barcode' || tool.id === 'add-bookmarks' || tool.id === 'add-hyperlinks' ||
@@ -2972,6 +3300,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                      tool.id === 'pdfx' ? '_pdfx' :
                      tool.id === 'grayscale' ? '_grayscale' :
                      tool.id === 'invert-colors' ? '_inverted' :
+                     tool.id === 'remove-annotations' ? '_clean' :
                      '_updated';
       if (tool.id === 'remove-images') {
         downloadNoImagesPdf(processedPdfBytes, `${baseName}${suffix}.pdf`);
@@ -3040,6 +3369,51 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
   };
 
   const acceptAttr = config.acceptTypes || '.pdf,application/pdf';
+
+  // A PDF dropped next to the zone (or while the Done card is shown, where the zone is not
+  // rendered) must not make the browser navigate away from the tool: guard the whole document,
+  // and hand drops outside the zone to the tool while a new upload is possible.
+  const handleFilesRef = useRef(handleFiles);
+  useEffect(() => { handleFilesRef.current = handleFiles; }, [handleFiles]);
+  useEffect(() => {
+    const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+    const onDragOver = (e: DragEvent) => { if (hasFiles(e)) e.preventDefault(); };
+    const onDrop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      const insideZone = e.target instanceof Element && e.target.closest('.upload-zone');
+      if (insideZone || isCompleteRef.current || isProcessingRef.current) return;
+      handleFilesRef.current(e.dataTransfer?.files ?? null);
+    };
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('drop', onDrop);
+    return () => {
+      window.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('drop', onDrop);
+    };
+  }, []);
+
+  // Rendered in both the upload and the Done state (download failures happen there).
+  const errorBanner = error ? (
+    <div className="mb-6 p-4 rounded-xl border border-error-500/30 bg-error-500/5 animate-fade-in" role="alert">
+      <div className="flex items-start gap-3">
+        <X size={20} strokeWidth={2} className="text-error-400 flex-shrink-0 mt-0.5" />
+        <div className="flex-1">
+          <p className="text-sm font-medium text-error-300 mb-1">{tr('common.error', 'Error')}</p>
+          <p className="text-sm text-error-400/80">{displayError(error)}</p>
+        </div>
+        <button
+          onClick={() => setError(null)}
+          className="text-error-400 hover:text-error-300 transition-colors"
+          aria-label={tr('common.dismissError', 'Dismiss error')}
+        >
+          <X size={16} strokeWidth={2} />
+        </button>
+      </div>
+    </div>
+  ) : null;
+
+  const resultLabel = tr(`tools.view.${tool.id}.resultLabel`, config.resultLabel);
 
   return (
     <div className="w-full max-w-3xl mx-auto animate-fade-in" >
@@ -3111,8 +3485,42 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
             </div>
             <h3 className="text-xl font-bold text-white mb-2">{tr('tools.complete.done', 'Done!')}</h3>
             <p className="text-surface-400 mb-6">
-              {tr('tools.complete.readyPrefix', 'Your')} {config.resultLabel.toLowerCase()} {tr('tools.complete.readySuffix', 'is ready to download.')}
+              {tr('tools.complete.readyPrefix', 'Your')} {resultLabel.toLowerCase()} {tr('tools.complete.readySuffix', 'is ready to download.')}
             </p>
+
+            {/* compress / optimize-images / remove-images: before/after size so the claim is verifiable */}
+            {(tool.id === 'compress' || tool.id === 'optimize-images' || tool.id === 'remove-images') && enhanceStats && (
+              <div className="mb-6 text-sm text-surface-300 space-y-1" data-testid="enhance-stats">
+                {enhanceStats.unchanged ? (
+                  <p>
+                    {tool.id === 'optimize-images' && enhanceStats.imagesFound === 0
+                      ? tr('tools.view.enhance.noImages', 'No images were found in this PDF, so the file was left unchanged.')
+                      : tr('tools.view.enhance.notSmaller', 'This PDF could not be made smaller at this setting, so the original file is returned unchanged.')}
+                  </p>
+                ) : (
+                  <p>
+                    {tr('tools.view.enhance.sizeResult', '{original} → {result} ({percent}% smaller)')
+                      .replace('{original}', formatBytes(enhanceStats.originalSize))
+                      .replace('{result}', formatBytes(enhanceStats.resultSize))
+                      .replace('{percent}', String(Math.max(0, Math.round((1 - enhanceStats.resultSize / Math.max(1, enhanceStats.originalSize)) * 100))))}
+                  </p>
+                )}
+                {tool.id === 'remove-images' && (
+                  <p className="text-surface-400">
+                    {(enhanceStats.imagesChanged ?? 0) === 0
+                      ? tr('tools.view.enhance.noImages', 'No images were found in this PDF, so the file was left unchanged.')
+                      : tr('tools.view.enhance.imagesRemoved', '{n} image(s) removed').replace('{n}', String(enhanceStats.imagesChanged))}
+                  </p>
+                )}
+                {tool.id !== 'remove-images' && !enhanceStats.unchanged && (enhanceStats.imagesFound ?? 0) > 0 && (
+                  <p className="text-surface-400">
+                    {tr('tools.view.enhance.imagesRecoded', '{n} of {total} image(s) recompressed')
+                      .replace('{n}', String(enhanceStats.imagesChanged ?? 0))
+                      .replace('{total}', String(enhanceStats.imagesFound ?? 0))}
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* Download button */}
             <div className="flex items-center justify-center gap-3">
@@ -3143,7 +3551,12 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                     ? 'opacity-50 cursor-not-allowed' 
                     : ''
                 }`}
-                onClick={handleDownload}
+                onClick={() => {
+                  handleDownload().catch((err) => {
+                    console.error('Error downloading result:', err);
+                    setError(friendlyError(err, tr('tools.errors.downloadFailed', 'The download failed. Please try again.')));
+                  });
+                }}
                 disabled={
                   (tool.id === 'merge' && !mergedPdfBytes) ||
                   ((tool.id === 'split' || tool.id === 'split-by-size' || tool.id === 'split-by-bookmarks') && (!splitPdfResults || splitPdfResults.length === 0)) ||
@@ -3170,12 +3583,19 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                 }
               >
                 <FileText size={20} strokeWidth={2} />
-                {tr('tools.complete.download', 'Download')} {config.resultLabel}
+                {tr('tools.complete.download', 'Download')} {resultLabel}
                 {(tool.id === 'split' || tool.id === 'split-by-size' || tool.id === 'split-by-bookmarks') && splitPdfResults && splitPdfResults.length > 0 && (
                   <span className="ml-2 text-xs">({splitPdfResults.length} {tr('tools.complete.files', 'files')})</span>
                 )}
                 {tool.id === 'pdf-to-csv' && processedCsvFiles && processedCsvFiles.length > 1 && (
                   <span className="ml-2 text-xs">({processedCsvFiles.length} {tr('tools.complete.files', 'files')})</span>
+                )}
+                {tool.id === 'extract-images' && extractedImages && extractedImages.length > 0 && (
+                  <span className="ml-2 text-xs">
+                    ({extractedImages.length === 1
+                      ? tr('tools.extractImages.extractedOne', '1 image extracted')
+                      : tr('tools.extractImages.extractedCount', '{n} images extracted').replace('{n}', String(extractedImages.length))})
+                  </span>
                 )}
               </button>
               <button
@@ -3195,6 +3615,23 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                 {tr('tools.complete.splitNotReady', 'Split PDFs are not ready. Please try splitting again.')}
               </p>
             )}
+            {tool.id === 'split-by-size' && oversizedParts.length > 0 && (
+              <div className="mt-4 p-3 rounded-lg bg-warning-500/10 border border-warning-500/30 text-left">
+                <p className="text-xs font-medium text-warning-400 mb-1">
+                  ⚠ {tr('tools.splitBySize.oversizedTitle', 'Some parts are larger than the limit')}
+                </p>
+                <p className="text-xs text-surface-400 mb-1">
+                  {tr('tools.splitBySize.oversizedExplain', 'A single page cannot be split any further, so these parts exceed the limit of')} {useCustomSize ? `${customSizeValue} ${customSizeUnit}` : maxFileSize}:
+                </p>
+                <ul className="text-xs text-surface-300 space-y-0.5">
+                  {oversizedParts.map((part) => (
+                    <li key={part.filename}>
+                      {part.filename} — {formatBytes(part.bytes)} ({tr('tools.splitBySize.page', 'page')} {part.page})
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {(tool.id === 'delete-pages' || tool.id === 'extract-pages') && !processedPdfBytes && (
               <p className="text-xs text-warning-400 text-center mt-2">
                 {tool.id === 'delete-pages'
@@ -3213,6 +3650,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
               </p>
             )}
           </div>
+          {errorBanner && <div className="mt-4">{errorBanner}</div>}
         </div>
       ) : (
         <>
@@ -3224,15 +3662,23 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
             className={`
               upload-zone p-8 min-h-[200px] mb-4
               ${isDragging ? 'upload-zone-active' : ''}
+              ${isProcessing ? 'opacity-60 pointer-events-none' : ''}
             `}
+            aria-disabled={isProcessing}
           >
             <input
               type="file"
               accept={acceptAttr}
-              onChange={(e) => handleFiles(e.target.files)}
+              onChange={(e) => {
+                const picked = Array.from(e.target.files ?? []);
+                // Clear the value so picking the same file again (after removing it) fires change.
+                e.target.value = '';
+                handleFiles(picked);
+              }}
               className="hidden"
               id={`tool-file-input-${tool.id}`}
               multiple={config.acceptMultiple}
+              disabled={isProcessing}
             />
 
             <label htmlFor={`tool-file-input-${tool.id}`} className="cursor-pointer w-full">
@@ -3288,6 +3734,29 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                 <div
                   key={`${file.name}-${idx}`}
                   className="flex items-center gap-3 p-3 rounded-xl bg-surface-800/50 border border-surface-700/50 group"
+                  draggable={config.acceptMultiple && files.length > 1 && !isProcessing}
+                  onDragStart={(e) => {
+                    if (!config.acceptMultiple || files.length < 2) return;
+                    dragFileIndexRef.current = idx;
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', String(idx)); // Firefox needs data to start a drag
+                  }}
+                  onDragOver={(e) => {
+                    // Only a row drag is accepted here; a file drop from the desktop keeps bubbling
+                    // to the upload zone's own handlers (this list is outside that zone).
+                    if (dragFileIndexRef.current === null) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                  }}
+                  onDrop={(e) => {
+                    const from = dragFileIndexRef.current;
+                    dragFileIndexRef.current = null;
+                    if (from === null) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    moveFile(from, idx);
+                  }}
+                  onDragEnd={() => { dragFileIndexRef.current = null; }}
                 >
                   {/* File icon */}
                   <div className="w-10 h-10 rounded-lg bg-error-500/10 flex items-center justify-center flex-shrink-0">
@@ -3300,18 +3769,42 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                     <p className="text-xs text-surface-500">{formatFileSize(file.size)}</p>
                   </div>
 
-                  {/* Reorder handle (for multi-file tools) */}
+                  {/* Reorder controls (for multi-file tools): drag handle + buttons for touch/keyboard */}
                   {config.acceptMultiple && files.length > 1 && (
-                    <div className="text-surface-500 cursor-grab" title="Drag to reorder">
-                      <GripVertical size={16} strokeWidth={2} />
+                    <div className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => moveFile(idx, idx - 1)}
+                        disabled={isProcessing || idx === 0}
+                        className="p-1 rounded-lg text-surface-500 hover:text-primary-400 hover:bg-surface-700/50 disabled:opacity-30 disabled:hover:text-surface-500 transition-colors"
+                        title={tr('tools.view.reorder.moveUp', 'Move up')}
+                        aria-label={tr('tools.view.reorder.moveUp', 'Move up')}
+                      >
+                        <ChevronUp size={16} strokeWidth={2} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveFile(idx, idx + 1)}
+                        disabled={isProcessing || idx === files.length - 1}
+                        className="p-1 rounded-lg text-surface-500 hover:text-primary-400 hover:bg-surface-700/50 disabled:opacity-30 disabled:hover:text-surface-500 transition-colors"
+                        title={tr('tools.view.reorder.moveDown', 'Move down')}
+                        aria-label={tr('tools.view.reorder.moveDown', 'Move down')}
+                      >
+                        <ChevronDown size={16} strokeWidth={2} />
+                      </button>
+                      <div className="text-surface-500 cursor-grab active:cursor-grabbing p-1" title={tr('tools.view.reorder.dragHandle', 'Drag to reorder')}>
+                        <GripVertical size={16} strokeWidth={2} />
+                      </div>
                     </div>
                   )}
 
                   {/* Remove button */}
                   <button
                     onClick={() => handleRemoveFile(idx)}
-                    className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg hover:bg-error-500/10 text-surface-500 hover:text-error-400 transition-all"
-                    title="Remove file"
+                    disabled={isProcessing}
+                    className="opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 disabled:opacity-30 p-1.5 rounded-lg hover:bg-error-500/10 text-surface-500 hover:text-error-400 transition-all"
+                    title={tr('tools.view.removeFile', 'Remove file')}
+                    aria-label={tr('tools.view.removeFile', 'Remove file')}
                   >
                     <X size={16} strokeWidth={2} />
                   </button>
@@ -3322,7 +3815,8 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
               {config.acceptMultiple && (
                 <label
                   htmlFor={`tool-file-input-${tool.id}`}
-                  className="flex items-center justify-center gap-2 p-3 rounded-xl border-2 border-dashed border-surface-700/50 hover:border-primary-500/30 text-surface-500 hover:text-primary-400 cursor-pointer transition-colors"
+                  aria-disabled={isProcessing}
+                  className={`flex items-center justify-center gap-2 p-3 rounded-xl border-2 border-dashed border-surface-700/50 hover:border-primary-500/30 text-surface-500 hover:text-primary-400 cursor-pointer transition-colors ${isProcessing ? 'opacity-60 pointer-events-none' : ''}`}
                 >
                   <Plus size={16} strokeWidth={2} />
                   <span className="text-sm font-medium">{tr('tools.view.addMoreFiles', 'Add More Files')}</span>
@@ -3350,6 +3844,13 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                   />
                 </div>
               )}
+
+              {/* Reverse order: step 2 of the tool promises a preview of the new order */}
+              {tool.id === 'reverse-order' && totalPages !== null && (
+                <div className="p-4 rounded-xl bg-surface-800/40 border border-surface-700/50">
+                  <ReverseOrderPreview totalPages={totalPages} pdfFile={files.length > 0 ? files[0] : null} />
+                </div>
+              )}
               
               {/* Compression level */}
               {tool.id === 'compress' && (
@@ -3374,6 +3875,14 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                       );
                     })}
                   </div>
+                  <p className="text-xs text-surface-400 mt-3">
+                    {compressionLevel === 'low'
+                      ? tr('tools.view.compress.hint.low', 'Best quality: photos are re-encoded at JPEG quality 85% and limited to 3000 px (print-safe).')
+                      : compressionLevel === 'high'
+                        ? tr('tools.view.compress.hint.high', 'Smallest file: JPEG quality 50%, photos limited to 1200 px (visibly softer, good for e-mail).')
+                        : tr('tools.view.compress.hint.medium', 'Balanced: JPEG quality 70%, photos limited to 2000 px (sharp on screen and on a desk printer).')}{' '}
+                    {tr('tools.view.compress.hint.always', 'Text, bookmarks, forms and document properties are always kept.')}
+                  </p>
                 </div>
               )}
 
@@ -3485,7 +3994,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                       />
                       {pageRange.trim() && (
                         <p className="text-xs text-surface-500 mt-2">
-                          PDF has {totalPages} page{totalPages !== 1 ? 's' : ''}
+                          {tr('tools.pdfToImages.pdfHas', 'The PDF has')} {totalPages} {totalPages !== 1 ? tr('pageselector.pages', 'pages') : tr('pageselector.page', 'page')}
                         </p>
                       )}
                     </div>
@@ -3493,8 +4002,8 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                 </div>
               )}
 
-              {/* Page range for pdf-to-word */}
-              {tool.id === 'pdf-to-word' && totalPages && (
+              {/* Page range for the text converters (pdf-to-word / text / html / markdown) */}
+              {TEXT_CONVERT_TOOLS.has(tool.id) && totalPages && (
                 <div className="p-4 rounded-xl bg-surface-800/40 border border-surface-700/50 space-y-3">
                   <div>
                     <p className="text-sm font-medium text-surface-200 mb-2">
@@ -3508,14 +4017,123 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                       value={pageRange}
                       onChange={(e) => setPageRange(e.target.value)}
                       placeholder={`${tr('tools.pdfToWord.allPages', 'All pages')} (1-${totalPages})`}
+                      aria-invalid={pageRange.trim() ? !isTextConvertRangeValid(pageRange, totalPages) : undefined}
                       className="w-full px-3 py-2 rounded-lg bg-surface-700/50 border border-surface-600/50 text-surface-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500/50"
                     />
+                    {pageRange.trim() && !isTextConvertRangeValid(pageRange, totalPages) && (
+                      <p className="text-xs text-error-400 mt-2" role="alert">
+                        {tr('tools.settings.convertText.rangeInvalid', 'Invalid page selection. Use page numbers and ranges such as 1-3, 5, 8-10.')}
+                      </p>
+                    )}
                     {pageRange.trim() && (
                       <p className="text-xs text-surface-500 mt-2">
                         {tr('tools.pdfToWord.pdfHas', 'PDF has')} {totalPages} {totalPages !== 1 ? tr('pageselector.pages', 'pages') : tr('pageselector.page', 'page')}
                       </p>
                     )}
                   </div>
+                </div>
+              )}
+
+              {/* Page range + CSV / slide options for pdf-to-excel, pdf-to-csv, pdf-to-pptx */}
+              {TABLE_CONVERT_TOOLS.has(tool.id) && totalPages && (
+                <div className="p-4 rounded-xl bg-surface-800/40 border border-surface-700/50 space-y-4">
+                  <div>
+                    <label htmlFor="table-convert-page-range" className="block text-sm font-medium text-surface-200 mb-2">
+                      {tr('tools.settings.convertPages.pagesOptional', 'Pages to convert (optional)')}
+                    </label>
+                    <p className="text-xs text-surface-400 mb-3">
+                      {tr('tools.settings.convertPages.pagesHelp', 'Leave empty to convert all pages. Examples: 1-5, 1,3,5, 1-3,5,7-9')}
+                    </p>
+                    <input
+                      id="table-convert-page-range"
+                      type="text"
+                      value={pageRange}
+                      onChange={(e) => setPageRange(e.target.value)}
+                      placeholder={`${tr('tools.settings.convertPages.allPages', 'All pages')} (1-${totalPages})`}
+                      aria-invalid={pageRange.trim() ? !isTableConvertRangeValid(pageRange, totalPages) : undefined}
+                      className="w-full px-3 py-2 rounded-lg bg-surface-700/50 border border-surface-600/50 text-surface-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500/50"
+                    />
+                    {pageRange.trim() && !isTableConvertRangeValid(pageRange, totalPages) && (
+                      <p className="text-xs text-error-400 mt-2" role="alert">
+                        {tr('tools.errors.INVALID_PAGE_RANGE', PDF_ERROR_MESSAGES.INVALID_PAGE_RANGE)}
+                      </p>
+                    )}
+                    {pageRange.trim() && (
+                      <p className="text-xs text-surface-500 mt-2">
+                        {tr('tools.settings.convertPages.pdfHas', 'The PDF has')} {totalPages} {totalPages !== 1 ? tr('pageselector.pages', 'pages') : tr('pageselector.page', 'page')}
+                      </p>
+                    )}
+                  </div>
+
+                  {tool.id === 'pdf-to-csv' && (
+                    <div className="space-y-3">
+                      <p className="text-sm font-medium text-surface-200">{tr('tools.settings.pdfToCsv.heading', 'CSV options')}</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label htmlFor="pdf-to-csv-delimiter" className="block text-xs text-surface-400 mb-1">
+                            {tr('tools.settings.pdfToCsv.delimiter', 'Delimiter')}
+                          </label>
+                          <select
+                            id="pdf-to-csv-delimiter"
+                            value={csvDelimiter}
+                            onChange={(e) => setCsvDelimiter(e.target.value as CsvDelimiter)}
+                            className="w-full px-3 py-2 rounded-lg bg-surface-700/50 border border-surface-600/50 text-surface-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50"
+                          >
+                            <option value=",">{tr('tools.settings.pdfToCsv.delimiterComma', 'Comma (,)')}</option>
+                            <option value=";">{tr('tools.settings.pdfToCsv.delimiterSemicolon', 'Semicolon (;)')}</option>
+                            <option value={'\t'}>{tr('tools.settings.pdfToCsv.delimiterTab', 'Tab')}</option>
+                            <option value="|">{tr('tools.settings.pdfToCsv.delimiterPipe', 'Pipe (|)')}</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label htmlFor="pdf-to-csv-quote" className="block text-xs text-surface-400 mb-1">
+                            {tr('tools.settings.pdfToCsv.quoteChar', 'Quote character')}
+                          </label>
+                          <select
+                            id="pdf-to-csv-quote"
+                            value={csvQuoteChar}
+                            onChange={(e) => setCsvQuoteChar(e.target.value as CsvQuoteChar)}
+                            className="w-full px-3 py-2 rounded-lg bg-surface-700/50 border border-surface-600/50 text-surface-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50"
+                          >
+                            <option value={'"'}>{tr('tools.settings.pdfToCsv.quoteDouble', 'Double quote (")')}</option>
+                            <option value="'">{tr('tools.settings.pdfToCsv.quoteSingle', "Single quote (')")}</option>
+                          </select>
+                        </div>
+                      </div>
+                      <label htmlFor="pdf-to-csv-separate-files" className="flex items-center gap-2 text-sm text-surface-200 cursor-pointer">
+                        <input
+                          id="pdf-to-csv-separate-files"
+                          type="checkbox"
+                          checked={csvSeparateFiles}
+                          onChange={(e) => setCsvSeparateFiles(e.target.checked)}
+                          className="w-4 h-4 rounded border-surface-600 bg-surface-700/50 accent-primary-500"
+                        />
+                        {tr('tools.settings.pdfToCsv.separateFiles', 'One CSV file per page (downloaded as a ZIP)')}
+                      </label>
+                      <p className="text-xs text-surface-500">
+                        {tr('tools.settings.pdfToCsv.formulaGuard', 'Cells starting with = + - @ get a leading apostrophe so spreadsheets show them as text instead of running them as formulas.')}
+                      </p>
+                    </div>
+                  )}
+
+                  {tool.id === 'pdf-to-pptx' && (
+                    <div>
+                      <p className="text-sm font-medium text-surface-200 mb-2">{tr('tools.settings.pdfToPptx.heading', 'Slide options')}</p>
+                      <label htmlFor="pdf-to-pptx-slide-size" className="block text-xs text-surface-400 mb-1">
+                        {tr('tools.settings.pdfToPptx.slideSize', 'Slide size')}
+                      </label>
+                      <select
+                        id="pdf-to-pptx-slide-size"
+                        value={pptxSlideSize}
+                        onChange={(e) => setPptxSlideSize(e.target.value as PptxSlideSize)}
+                        className="w-full px-3 py-2 rounded-lg bg-surface-700/50 border border-surface-600/50 text-surface-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50"
+                      >
+                        <option value="page">{tr('tools.settings.pdfToPptx.sizePage', 'Match the PDF page (portrait stays portrait)')}</option>
+                        <option value="16:9">{tr('tools.settings.pdfToPptx.size169', 'Widescreen 16:9 (page centred)')}</option>
+                        <option value="4:3">{tr('tools.settings.pdfToPptx.size43', 'Standard 4:3 (page centred)')}</option>
+                      </select>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -3543,8 +4161,50 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                       </p>
                     )}
                     
+                    {tool.id === 'split' && totalPages && (() => {
+                      // "Every N pages" quick action: fills the range list below with consecutive chunks.
+                      const perFile = Number.parseInt(splitEveryN, 10);
+                      const perFileValid = Number.isInteger(perFile) && perFile >= 1 && perFile <= totalPages;
+                      return (
+                        <div className="mb-3 p-3 rounded-lg bg-surface-800/30 border border-surface-700/50">
+                          <p className="text-xs font-medium text-surface-300 mb-2">
+                            {tr('tools.settings.split.everyN.label', 'Split every N pages')}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <input
+                              type="number"
+                              inputMode="numeric"
+                              min={1}
+                              max={totalPages}
+                              value={splitEveryN}
+                              onChange={(e) => setSplitEveryN(e.target.value)}
+                              aria-label={tr('tools.settings.split.everyN.pagesPerFile', 'pages per file')}
+                              className="w-20 px-3 py-2 rounded-lg bg-surface-900/70 border border-surface-600/50 text-surface-200 text-sm font-medium focus:border-primary-500/50 outline-none"
+                            />
+                            <span className="text-xs text-surface-400">{tr('tools.settings.split.everyN.pagesPerFile', 'pages per file')}</span>
+                            <button
+                              type="button"
+                              onClick={() => handlePageRangeChange(everyNPagesRangeString(totalPages, perFile))}
+                              disabled={!perFileValid || isProcessing}
+                              className="btn btn-sm btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              {tr('tools.settings.split.everyN.apply', 'Apply')}
+                            </button>
+                          </div>
+                          {perFileValid && (
+                            <p className="text-xs text-surface-500 mt-2">
+                              {tr('tools.settings.split.everyN.result', 'Creates {files} files with up to {n} pages each. You can still adjust the ranges below.')
+                                .replace('{files}', String(Math.ceil(totalPages / perFile)))
+                                .replace('{n}', String(perFile))}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })()}
+
                     {tool.id === 'split' ? (
                       <PageRangeSelector
+                        key={files[0] ? `${files[0].name}-${files[0].size}-${files[0].lastModified}` : 'no-file'}
                         totalPages={totalPages}
                         value={pageRange}
                         onChange={handlePageRangeChange}
@@ -3552,6 +4212,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                       />
                     ) : (
                       <PageSelector
+                        key={files[0] ? `${files[0].name}-${files[0].size}-${files[0].lastModified}` : 'no-file'}
                         totalPages={totalPages}
                         value={pageRange}
                         onChange={handlePageRangeChange}
@@ -3584,7 +4245,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                   
                   {tool.id === 'split' && (
                     <p className="text-xs text-surface-500">
-                      {tr('tools.split.note', '⚠️ Note: You cannot select all pages - split requires selecting only some pages to create separate files.')}
+                      {tr('tools.split.note', 'ℹ️ Pages you do not include in any range are left out of the output files. A single range covering the whole document is not a split - add two or more ranges.')}
                     </p>
                   )}
                   {(tool.id === 'extract-pages' || tool.id === 'delete-pages') && (
@@ -3678,16 +4339,26 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                         <p className="text-sm font-medium text-surface-200 mb-2">{tr('tools.sign.fontSize', 'Font Size')}</p>
                         <input
                           type="number"
-                          value={signatureFontSize}
-                          onChange={(e) => setSignatureFontSize(Math.max(8, Math.min(72, parseInt(e.target.value) || 24)))}
+                          value={signatureFontSizeDraft ?? signatureFontSize}
+                          onChange={(e) => {
+                            // Clamping every keystroke made "12" end up as 72; keep the raw text and clamp on blur.
+                            setSignatureFontSizeDraft(e.target.value);
+                            const v = parseInt(e.target.value, 10);
+                            if (v >= 8 && v <= 72) setSignatureFontSize(v);
+                          }}
+                          onBlur={() => {
+                            const v = parseInt(signatureFontSizeDraft ?? '', 10);
+                            if (Number.isFinite(v)) setSignatureFontSize(Math.max(8, Math.min(72, v)));
+                            setSignatureFontSizeDraft(null);
+                          }}
                           min="8"
                           max="72"
                           className="w-full px-4 py-2.5 rounded-lg bg-surface-900/50 border border-surface-600/50 text-surface-200 text-sm focus:outline-none focus:border-primary-500/50 focus:ring-1 focus:ring-primary-500/25 transition-all"
                         />
                       </div>
                       {typedSignature && (
-                        <div className="p-4 rounded-lg border border-surface-600/50 aspect-square flex items-center justify-center" style={{ backgroundColor: 'transparent' }}>
-                          <p className="font-bold text-black text-center" style={{ 
+                        <div className="w-full h-32 px-4 bg-white rounded-lg border border-surface-600/50 flex items-center justify-center overflow-hidden">
+                          <p className="text-black text-center whitespace-nowrap" style={{
                             fontFamily: 'Helvetica, Arial, sans-serif',
                             fontSize: `${signatureFontSize}px`
                           }}>
@@ -3707,12 +4378,10 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                           onChange={(e) => {
                             const file = e.target.files?.[0];
                             if (file) {
-                              const reader = new FileReader();
-                              reader.onload = (event) => {
-                                const dataUrl = event.target?.result as string;
-                                setSignatureData(dataUrl);
-                              };
-                              reader.readAsDataURL(file);
+                              // Re-encoded through a canvas so EXIF-rotated phone photos are embedded upright.
+                              signatureImageToDataUrl(file).then((dataUrl) => setSignatureData(dataUrl)).catch(() => {
+                                setError(tr('tools.sign.errors.imageUnreadable', 'This image could not be read. Please upload a PNG or JPEG file.'));
+                              });
                             }
                           }}
                           className="hidden"
@@ -3778,7 +4447,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                       {watermarks.length > 0 && (
                         <button
                           onClick={() => {
-                            if (confirm('Clear all watermarks? This will remove them from localStorage as well.')) {
+                            if (confirm(tr('tools.settings.add-watermark.clearConfirm', "Clear all watermarks? They will also be removed from this browser's saved settings."))) {
                               setWatermarks([]);
                               if (typeof window !== 'undefined') {
                                 localStorage.removeItem('pdfeditor_watermarks');
@@ -3786,9 +4455,9 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                             }
                           }}
                           className="px-2 py-1 rounded-lg bg-surface-700/50 hover:bg-surface-700 text-surface-400 hover:text-surface-200 text-xs transition-colors"
-                          title="Clear all watermarks"
+                          title={tr('tools.settings.add-watermark.clearAllTitle', 'Clear all watermarks')}
                         >
-                          Clear All
+                          {tr('tools.settings.add-watermark.clearAll', 'Clear All')}
                         </button>
                       )}
                     </div>
@@ -3813,15 +4482,16 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                         }
                       }}
                       className="px-6 py-3 rounded-lg bg-primary-500/20 hover:bg-primary-500/30 border-2 border-primary-500/40 text-primary-300 text-sm font-semibold transition-all flex items-center gap-2 shadow-lg shadow-primary-500/20 hover:shadow-xl hover:shadow-primary-500/30 hover:scale-105"
+                      data-testid="watermark-add-button"
                     >
                       <Plus size={18} />
-                      Add Watermark
+                      {tr('tools.settings.add-watermark.addButton', 'Add Watermark')}
                     </button>
                   </div>
 
                   {watermarks.length === 0 ? (
                     <p className="text-xs text-surface-500 text-center py-4">
-                      No watermarks added. Click "Add Watermark" to create one.
+                      {tr('tools.settings.add-watermark.empty', 'No watermarks added. Click "Add Watermark" to create one.')}
                     </p>
                   ) : (
                     <div className="space-y-3">
@@ -3839,17 +4509,17 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                             <div className="flex items-start justify-between mb-2">
                               <div className="flex items-center gap-2">
                                 <span className="text-xs font-medium text-surface-400">
-                                  Watermark {index + 1}
+                                  {tr('tools.settings.add-watermark.item', 'Watermark {n}').replace('{n}', String(index + 1))}
                                 </span>
                                 <span className="text-xs px-2 py-0.5 rounded bg-surface-700/50 text-surface-400">
-                                  {watermark.type === 'text' ? 'Text' : 'Image'}
+                                  {watermark.type === 'text' ? tr('tools.settings.add-watermark.typeText', 'Text') : tr('tools.settings.add-watermark.typeImage', 'Image')}
                                 </span>
                               </div>
                               <div className="flex items-center gap-1">
                                 <button
                                   onClick={() => setIsWatermarkPreviewOpen(true)}
                                   className="p-1.5 rounded hover:bg-surface-700 text-surface-400 hover:text-surface-200 transition-colors"
-                                  title="Preview"
+                                  title={tr('tools.settings.add-watermark.previewTitle', 'Preview')}
                                 >
                                   <FileText size={14} />
                                 </button>
@@ -3862,7 +4532,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                                     }
                                   }}
                                   className="p-1.5 rounded hover:bg-surface-700 text-surface-400 hover:text-surface-200 transition-colors"
-                                  title={isEditing ? 'Done' : 'Edit'}
+                                  title={isEditing ? tr('tools.settings.add-watermark.doneTitle', 'Done') : tr('tools.settings.add-watermark.editTitle', 'Edit')}
                                 >
                                   {isEditing ? <CheckCircle size={14} /> : <PenSquare size={14} />}
                                 </button>
@@ -3874,7 +4544,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                                     }
                                   }}
                                   className="p-1.5 rounded hover:bg-surface-700 text-surface-400 hover:text-surface-200 transition-colors"
-                                  title="Delete"
+                                  title={tr('tools.settings.add-watermark.deleteTitle', 'Delete')}
                                 >
                                   <X size={14} />
                                 </button>
@@ -3899,7 +4569,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                                           : 'bg-surface-700/30 border border-surface-600/30 text-surface-400 hover:bg-surface-700/50'
                                       }`}
                                     >
-                                      Text
+                                      {tr('tools.settings.add-watermark.typeText', 'Text')}
                                     </button>
                                     <button
                                       onClick={() => {
@@ -3913,7 +4583,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                                           : 'bg-surface-700/30 border border-surface-600/30 text-surface-400 hover:bg-surface-700/50'
                                       }`}
                                     >
-                                      Image
+                                      {tr('tools.settings.add-watermark.typeImage', 'Image')}
                                     </button>
                                   </div>
                                 </div>
@@ -3931,13 +4601,14 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                                             w.id === watermark.id ? { ...w, text: e.target.value } : w
                                           ));
                                         }}
-                                        placeholder="e.g. CONFIDENTIAL, DRAFT"
+                                        placeholder={tr('tools.settings.add-watermark.textPlaceholder', 'e.g. CONFIDENTIAL, DRAFT')}
+                                        data-testid="watermark-text-input"
                                         className="w-full px-3 py-2 rounded-lg bg-surface-900/50 border border-surface-600/50 text-surface-200 placeholder-surface-500 text-sm focus:outline-none focus:border-primary-500/50 focus:ring-1 focus:ring-primary-500/25 transition-all"
                                       />
                                     </div>
                                     <div>
                                       <p className="text-xs font-medium text-surface-300 mb-2">
-                                        Font Size: {watermark.fontSize || 48}px
+                                        {tr('tools.settings.add-watermark.fontSize', 'Font Size: {n}px').replace('{n}', String(watermark.fontSize || 48))}
                                       </p>
                                       <input
                                         type="range"
@@ -3988,7 +4659,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                                     )}
                                     <div className="mt-2">
                                       <p className="text-xs font-medium text-surface-300 mb-2">
-                                        Scale: {Math.round((watermark.scale || 0.5) * 100)}%
+                                        {tr('tools.settings.add-watermark.scale', 'Scale: {n}%').replace('{n}', String(Math.round((watermark.scale || 0.5) * 100)))}
                                       </p>
                                       <input
                                         type="range"
@@ -4028,7 +4699,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                                             : 'bg-surface-700/30 border border-surface-600/30 text-surface-400 hover:bg-surface-700/50'
                                         }`}
                                       >
-                                        {pos.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}
+                                        {tr(`tools.settings.add-watermark.position.${pos}`, pos.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '))}
                                       </button>
                                     ))}
                                   </div>
@@ -4038,7 +4709,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                                 <div className="grid grid-cols-2 gap-3">
                                   <div>
                                     <p className="text-xs font-medium text-surface-300 mb-2">
-                                      Opacity: {watermark.opacity}%
+                                      {tr('tools.settings.add-watermark.opacity', 'Opacity: {n}%').replace('{n}', String(watermark.opacity))}
                                     </p>
                                     <input
                                       type="range"
@@ -4055,7 +4726,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                                   </div>
                                   <div>
                                     <p className="text-xs font-medium text-surface-300 mb-2">
-                                      Angle: {watermark.rotation}°
+                                      {tr('tools.settings.add-watermark.angle', 'Angle: {n}°').replace('{n}', String(watermark.rotation))}
                                     </p>
                                     <input
                                       type="range"
@@ -4077,15 +4748,15 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                             {!isEditing && (
                               <div className="text-xs text-surface-500 mt-2">
                                 {watermark.type === 'text' && watermark.text && (
-                                  <span>Text: "{watermark.text}"</span>
+                                  <span>{tr('tools.settings.add-watermark.summaryText', 'Text: "{text}"').replace('{text}', watermark.text)}</span>
                                 )}
                                 {watermark.type === 'image' && watermark.imageFile && (
-                                  <span>Image: {watermark.imageFile.name}</span>
+                                  <span>{tr('tools.settings.add-watermark.summaryImage', 'Image: {name}').replace('{name}', watermark.imageFile.name)}</span>
                                 )}
                                 <span className="mx-2">•</span>
-                                <span>Position: {watermark.position}</span>
+                                <span>{tr('tools.settings.add-watermark.summaryPosition', 'Position: {position}').replace('{position}', tr(`tools.settings.add-watermark.position.${watermark.position}`, watermark.position))}</span>
                                 <span className="mx-2">•</span>
-                                <span>Opacity: {watermark.opacity}%</span>
+                                <span>{tr('tools.settings.add-watermark.summaryOpacity', 'Opacity: {n}%').replace('{n}', String(watermark.opacity))}</span>
                               </div>
                             )}
                           </div>
@@ -4100,7 +4771,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                       className="w-full mt-4 px-4 py-2.5 rounded-lg bg-primary-500/20 hover:bg-primary-500/30 border border-primary-500/40 text-primary-300 text-sm font-medium transition-colors flex items-center justify-center gap-2"
                     >
                       <FileText size={16} />
-                      Preview Watermarks
+                      {tr('tools.settings.add-watermark.previewButton', 'Preview Watermarks')}
                     </button>
                   )}
                 </div>
@@ -4113,12 +4784,12 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                     <p className="text-sm font-medium text-surface-200 mb-2">{tr('tools.pageNumbers.position', 'Position')}</p>
                     <div className="grid grid-cols-3 gap-2 relative z-10">
                       {[
-                        { label: 'Top Left', value: 'top-left' as const },
-                        { label: 'Top Center', value: 'top-center' as const },
-                        { label: 'Top Right', value: 'top-right' as const },
-                        { label: 'Bottom Left', value: 'bottom-left' as const },
-                        { label: 'Bottom Center', value: 'bottom-center' as const },
-                        { label: 'Bottom Right', value: 'bottom-right' as const }
+                        { label: tr('tools.settings.page-numbers.position.top-left', 'Top Left'), value: 'top-left' as const },
+                        { label: tr('tools.settings.page-numbers.position.top-center', 'Top Center'), value: 'top-center' as const },
+                        { label: tr('tools.settings.page-numbers.position.top-right', 'Top Right'), value: 'top-right' as const },
+                        { label: tr('tools.settings.page-numbers.position.bottom-left', 'Bottom Left'), value: 'bottom-left' as const },
+                        { label: tr('tools.settings.page-numbers.position.bottom-center', 'Bottom Center'), value: 'bottom-center' as const },
+                        { label: tr('tools.settings.page-numbers.position.bottom-right', 'Bottom Right'), value: 'bottom-right' as const }
                       ].map((pos) => (
                         <button
                           key={pos.value}
@@ -4126,7 +4797,6 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                           onClick={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
-                            console.log('Setting page number position to:', pos.value);
                             setPageNumberPosition(pos.value);
                           }}
                           className={`px-3 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer ${
@@ -4140,28 +4810,94 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                       ))}
                     </div>
                   </div>
-                  <div>
-                    <p className="text-sm font-medium text-surface-200 mb-2">{tr('tools.pageNumbers.startFrom', 'Start from')}</p>
-                    <input
-                      type="number"
-                      value={pageNumberStart}
-                      onChange={(e) => {
-                        const val = parseInt(e.target.value);
-                        if (!isNaN(val) && val >= 1) {
-                          setPageNumberStart(val);
-                        } else if (e.target.value === '') {
-                          setPageNumberStart(1);
-                        }
-                      }}
-                      onBlur={(e) => {
-                        const val = parseInt(e.target.value);
-                        if (isNaN(val) || val < 1) {
-                          setPageNumberStart(1);
-                        }
-                      }}
-                      min={1}
-                      className="w-24 px-4 py-2.5 rounded-lg bg-surface-900/50 border border-surface-600/50 text-surface-200 placeholder-surface-500 text-sm focus:outline-none focus:border-primary-500/50 focus:ring-1 focus:ring-primary-500/25 transition-all"
-                    />
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <p className="text-sm font-medium text-surface-200 mb-2">{tr('tools.pageNumbers.startFrom', 'Start from')}</p>
+                      <input
+                        type="number"
+                        data-testid="page-numbers-start"
+                        value={pageNumberStartDraft}
+                        onChange={(e) => {
+                          // Keep the raw text so the field can be cleared and retyped; commit valid values live.
+                          setPageNumberStartDraft(e.target.value);
+                          const val = parseInt(e.target.value, 10);
+                          if (!isNaN(val) && val >= 1) setPageNumberStart(val);
+                        }}
+                        onBlur={(e) => {
+                          const val = parseInt(e.target.value, 10);
+                          if (isNaN(val) || val < 1) {
+                            setPageNumberStart(1);
+                            setPageNumberStartDraft('1');
+                          } else {
+                            setPageNumberStartDraft(String(val));
+                          }
+                        }}
+                        min={1}
+                        className="w-full px-4 py-2.5 rounded-lg bg-surface-900/50 border border-surface-600/50 text-surface-200 placeholder-surface-500 text-sm focus:outline-none focus:border-primary-500/50 focus:ring-1 focus:ring-primary-500/25 transition-all"
+                      />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-surface-200 mb-2">{tr('tools.settings.page-numbers.format', 'Format')}</p>
+                      <select
+                        data-testid="page-numbers-format"
+                        value={pageNumberFormat}
+                        onChange={(e) => setPageNumberFormat(e.target.value as PageNumberFormatKey)}
+                        className="w-full px-3 py-2.5 rounded-lg bg-surface-900/50 border border-surface-600/50 text-surface-200 text-sm focus:outline-none focus:border-primary-500/50 focus:ring-1 focus:ring-primary-500/25 transition-all"
+                      >
+                        <option value="number">{tr('tools.settings.page-numbers.format.number', '1')}</option>
+                        <option value="pageNumber">{tr('tools.settings.page-numbers.format.pageNumber', 'Page 1')}</option>
+                        <option value="numberOfTotal">{tr('tools.settings.page-numbers.format.numberOfTotal', '1 / N')}</option>
+                        <option value="pageNumberOfTotal">{tr('tools.settings.page-numbers.format.pageNumberOfTotal', 'Page 1 of N')}</option>
+                      </select>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-surface-200 mb-2">{tr('tools.settings.page-numbers.fontSize', 'Font size')}</p>
+                      <input
+                        type="number"
+                        data-testid="page-numbers-font-size"
+                        value={pageNumberFontSize}
+                        onChange={(e) => setPageNumberFontSize(e.target.value)}
+                        onBlur={(e) => {
+                          const val = parseInt(e.target.value, 10);
+                          setPageNumberFontSize(String(isNaN(val) ? PAGE_NUMBER_FONT_SIZE.default : Math.min(PAGE_NUMBER_FONT_SIZE.max, Math.max(PAGE_NUMBER_FONT_SIZE.min, val))));
+                        }}
+                        min={PAGE_NUMBER_FONT_SIZE.min}
+                        max={PAGE_NUMBER_FONT_SIZE.max}
+                        className="w-full px-4 py-2.5 rounded-lg bg-surface-900/50 border border-surface-600/50 text-surface-200 placeholder-surface-500 text-sm focus:outline-none focus:border-primary-500/50 focus:ring-1 focus:ring-primary-500/25 transition-all"
+                      />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-surface-200 mb-2">{tr('tools.settings.page-numbers.margin', 'Margin (pt)')}</p>
+                      <input
+                        type="number"
+                        data-testid="page-numbers-margin"
+                        value={pageNumberMargin}
+                        onChange={(e) => setPageNumberMargin(e.target.value)}
+                        onBlur={(e) => {
+                          const val = parseInt(e.target.value, 10);
+                          setPageNumberMargin(String(isNaN(val) ? PAGE_NUMBER_MARGIN.default : Math.min(PAGE_NUMBER_MARGIN.max, Math.max(PAGE_NUMBER_MARGIN.min, val))));
+                        }}
+                        min={PAGE_NUMBER_MARGIN.min}
+                        max={PAGE_NUMBER_MARGIN.max}
+                        className="w-full px-4 py-2.5 rounded-lg bg-surface-900/50 border border-surface-600/50 text-surface-200 placeholder-surface-500 text-sm focus:outline-none focus:border-primary-500/50 focus:ring-1 focus:ring-primary-500/25 transition-all"
+                      />
+                    </div>
+                    <div className="col-span-2">
+                      <p className="text-sm font-medium text-surface-200 mb-2">{tr('tools.settings.page-numbers.skipFirst', 'Skip first pages')}</p>
+                      <input
+                        type="number"
+                        data-testid="page-numbers-skip-first"
+                        value={pageNumberSkipFirst}
+                        onChange={(e) => setPageNumberSkipFirst(e.target.value)}
+                        onBlur={(e) => {
+                          const val = parseInt(e.target.value, 10);
+                          setPageNumberSkipFirst(String(isNaN(val) || val < 0 ? 0 : val));
+                        }}
+                        min={0}
+                        className="w-24 px-4 py-2.5 rounded-lg bg-surface-900/50 border border-surface-600/50 text-surface-200 placeholder-surface-500 text-sm focus:outline-none focus:border-primary-500/50 focus:ring-1 focus:ring-primary-500/25 transition-all"
+                      />
+                      <p className="text-xs text-surface-500 mt-1">{tr('tools.settings.page-numbers.skipFirstHint', 'Pages left without a number, e.g. 1 for a cover sheet')}</p>
+                    </div>
                   </div>
                 </div>
               )}
@@ -4185,18 +4921,84 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
 
               {/* Resize / page size */}
               {tool.id === 'resize' && (
-                <div className="p-4 rounded-xl bg-surface-800/40 border border-surface-700/50">
-                  <p className="text-sm font-medium text-surface-200 mb-3">{tr('tools.resize.targetSize', 'Target page size')}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {['A4', 'A3', 'A5', 'Letter', 'Legal', 'Tabloid', 'Custom'].map((size) => (
-                      <button
-                        key={size}
-                        className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${size === 'A4' ? 'bg-primary-500/20 border border-primary-500/40 text-primary-300' : 'bg-surface-700/30 border border-surface-600/30 text-surface-400 hover:bg-surface-700/50'}`}
-                      >
-                        {size}
-                      </button>
-                    ))}
+                <div className="p-4 rounded-xl bg-surface-800/40 border border-surface-700/50 space-y-4">
+                  <div>
+                    <p className="text-sm font-medium text-surface-200 mb-3">{tr('tools.resize.targetSize', 'Target page size')}</p>
+                    <div className="flex flex-wrap gap-2">
+                      {(['A4', 'A3', 'A5', 'Letter', 'Legal', 'Tabloid', 'custom'] as ResizePreset[]).map((size) => (
+                        <button
+                          key={size}
+                          type="button"
+                          onClick={() => setResizePreset(size)}
+                          aria-pressed={resizePreset === size}
+                          className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${resizePreset === size ? 'bg-primary-500/20 border border-primary-500/40 text-primary-300' : 'bg-surface-700/30 border border-surface-600/30 text-surface-400 hover:bg-surface-700/50'}`}
+                        >
+                          {size === 'custom' ? tr('tools.settings.resize.custom', 'Custom') : size}
+                        </button>
+                      ))}
+                    </div>
                   </div>
+                  {resizePreset === 'custom' && (
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <p className="text-xs text-surface-400 mb-1">{tr('tools.settings.resize.width', 'Width')} ({resizeUnit})</p>
+                        <input
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={resizeCustomWidth}
+                          onChange={(e) => setResizeCustomWidth(e.target.value)}
+                          className="w-full px-3 py-2 rounded-lg bg-surface-900/50 border border-surface-600/50 text-surface-200 text-sm focus:outline-none focus:border-primary-500/50 focus:ring-1 focus:ring-primary-500/25 transition-all"
+                        />
+                      </div>
+                      <div>
+                        <p className="text-xs text-surface-400 mb-1">{tr('tools.settings.resize.height', 'Height')} ({resizeUnit})</p>
+                        <input
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={resizeCustomHeight}
+                          onChange={(e) => setResizeCustomHeight(e.target.value)}
+                          className="w-full px-3 py-2 rounded-lg bg-surface-900/50 border border-surface-600/50 text-surface-200 text-sm focus:outline-none focus:border-primary-500/50 focus:ring-1 focus:ring-primary-500/25 transition-all"
+                        />
+                      </div>
+                      <div className="col-span-2 flex items-center gap-2">
+                        <span className="text-xs text-surface-400">{tr('tools.settings.resize.unit', 'Unit')}</span>
+                        {(['mm', 'pt'] as LengthUnit[]).map((u) => (
+                          <button
+                            key={u}
+                            type="button"
+                            onClick={() => switchResizeUnit(u)}
+                            aria-pressed={resizeUnit === u}
+                            className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${resizeUnit === u ? 'bg-primary-500/20 border border-primary-500/40 text-primary-300' : 'bg-surface-700/30 border border-surface-600/30 text-surface-400 hover:bg-surface-700/50'}`}
+                          >
+                            {u}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <div>
+                    <p className="text-xs text-surface-400 mb-2">{tr('tools.settings.resize.orientation', 'Orientation')}</p>
+                    <div className="flex flex-wrap gap-2">
+                      {([
+                        { value: 'auto', label: tr('tools.settings.resize.orientationAuto', 'Match source') },
+                        { value: 'portrait', label: tr('tools.settings.resize.orientationPortrait', 'Portrait') },
+                        { value: 'landscape', label: tr('tools.settings.resize.orientationLandscape', 'Landscape') },
+                      ] as Array<{ value: ResizeOrientation; label: string }>).map((o) => (
+                        <button
+                          key={o.value}
+                          type="button"
+                          onClick={() => setResizeOrientation(o.value)}
+                          aria-pressed={resizeOrientation === o.value}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${resizeOrientation === o.value ? 'bg-primary-500/20 border border-primary-500/40 text-primary-300' : 'bg-surface-700/30 border border-surface-600/30 text-surface-400 hover:bg-surface-700/50'}`}
+                        >
+                          {o.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <p className="text-xs text-surface-500">{tr('tools.settings.resize.hint', 'Content is scaled proportionally and centred on the new page size; links and form fields move with it.')}</p>
                 </div>
               )}
 
@@ -4220,12 +5022,20 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
               {tool.id === 'flatten' && (
                 <div className="p-4 rounded-xl bg-surface-800/40 border border-surface-700/50 space-y-3">
                   <p className="text-sm font-medium text-surface-200 mb-3">{tr('tools.flatten.what', 'What to flatten')}</p>
-                  {['Form Fields', 'Annotations', 'Comments', 'All Layers'].map((opt) => (
-                    <label key={opt} className="flex items-center gap-3 cursor-pointer group">
-                      <input type="checkbox" defaultChecked={opt === 'All Layers'} className="w-4 h-4 rounded border-surface-600 bg-surface-800 text-primary-500 focus:ring-primary-500/25" />
-                      <span className="text-sm text-surface-300 group-hover:text-surface-100 transition-colors">{opt}</span>
+                  <div>
+                    <label className="flex items-center gap-3 cursor-pointer group">
+                      <input type="checkbox" checked={flattenFormsOpt} onChange={(e) => setFlattenFormsOpt(e.target.checked)} className="w-4 h-4 rounded border-surface-600 bg-surface-800 text-primary-500 focus:ring-primary-500/25" />
+                      <span className="text-sm text-surface-300 group-hover:text-surface-100 transition-colors">{tr('tools.settings.flatten.formFields', 'Form Fields')}</span>
                     </label>
-                  ))}
+                    <p className="text-xs text-surface-500 ml-7 mt-1">{tr('tools.settings.flatten.formFieldsHint', 'Field values are painted onto the page and the fields are removed')}</p>
+                  </div>
+                  <div>
+                    <label className="flex items-center gap-3 cursor-pointer group">
+                      <input type="checkbox" checked={flattenAnnotationsOpt} onChange={(e) => setFlattenAnnotationsOpt(e.target.checked)} className="w-4 h-4 rounded border-surface-600 bg-surface-800 text-primary-500 focus:ring-primary-500/25" />
+                      <span className="text-sm text-surface-300 group-hover:text-surface-100 transition-colors">{tr('tools.settings.flatten.annotations', 'Annotations')}</span>
+                    </label>
+                    <p className="text-xs text-surface-500 ml-7 mt-1">{tr('tools.settings.flatten.annotationsHint', 'Comments, highlights and stamps become part of the page; hyperlinks stay clickable')}</p>
+                  </div>
                 </div>
               )}
 
@@ -4260,26 +5070,24 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                         <div className="flex items-center gap-2">
                           <input
                             type="number"
-                            value={afterPageNumber}
+                            value={afterPageNumberText}
                             onChange={(e) => {
-                              const val = parseInt(e.target.value);
-                              if (!isNaN(val) && totalPages !== null) {
-                                // Allow typing, but clamp to valid range
-                                const clamped = Math.max(1, Math.min(totalPages, val));
-                                setAfterPageNumber(clamped);
-                              } else if (e.target.value === '') {
-                                // Allow empty input while typing
-                                setAfterPageNumber(1);
-                              }
-                            }}
-                            onBlur={(e) => {
-                              // Ensure valid value on blur
-                              const val = parseInt(e.target.value);
-                              if (isNaN(val) || val < 1) {
-                                setAfterPageNumber(1);
-                              } else if (totalPages !== null && val > totalPages) {
+                              // Keep whatever is typed (incl. an empty field); only a value past the
+                              // last page is clamped immediately. Validation happens on blur.
+                              const val = parseInt(e.target.value, 10);
+                              if (!isNaN(val) && totalPages !== null && val > totalPages) {
+                                setAfterPageNumberText(String(totalPages));
                                 setAfterPageNumber(totalPages);
+                                return;
                               }
+                              setAfterPageNumberText(e.target.value);
+                              if (!isNaN(val) && val >= 1) setAfterPageNumber(val);
+                            }}
+                            onBlur={() => {
+                              const val = parseInt(afterPageNumberText, 10);
+                              const valid = isNaN(val) || val < 1 ? 1 : totalPages !== null && val > totalPages ? totalPages : val;
+                              setAfterPageNumber(valid);
+                              setAfterPageNumberText(String(valid));
                             }}
                             min={1}
                             max={totalPages ?? 1}
@@ -4303,26 +5111,24 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                     <div className="flex items-center gap-3">
                       <input
                         type="number"
-                        value={numberOfBlankPages}
+                        value={numberOfBlankPagesText}
                         onChange={(e) => {
-                          const val = parseInt(e.target.value);
-                          if (!isNaN(val)) {
-                            // Allow typing, but clamp to valid range
-                            const clamped = Math.max(1, Math.min(100, val));
-                            setNumberOfBlankPages(clamped);
-                          } else if (e.target.value === '') {
-                            // Allow empty input while typing
-                            setNumberOfBlankPages(1);
-                          }
-                        }}
-                        onBlur={(e) => {
-                          // Ensure valid value on blur
-                          const val = parseInt(e.target.value);
-                          if (isNaN(val) || val < 1) {
-                            setNumberOfBlankPages(1);
-                          } else if (val > 100) {
+                          // Keep whatever is typed (incl. an empty field); only a value above the
+                          // maximum is clamped immediately. Validation happens on blur.
+                          const val = parseInt(e.target.value, 10);
+                          if (!isNaN(val) && val > 100) {
+                            setNumberOfBlankPagesText('100');
                             setNumberOfBlankPages(100);
+                            return;
                           }
+                          setNumberOfBlankPagesText(e.target.value);
+                          if (!isNaN(val) && val >= 1) setNumberOfBlankPages(val);
+                        }}
+                        onBlur={() => {
+                          const val = parseInt(numberOfBlankPagesText, 10);
+                          const valid = isNaN(val) || val < 1 ? 1 : Math.min(100, val);
+                          setNumberOfBlankPages(valid);
+                          setNumberOfBlankPagesText(String(valid));
                         }}
                         min={1}
                         max={100}
@@ -4393,23 +5199,24 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                     <div className="flex items-center gap-3">
                       <input
                         type="number"
-                        value={numberOfCopies}
+                        value={numberOfCopiesText}
                         onChange={(e) => {
-                          const val = parseInt(e.target.value);
-                          if (!isNaN(val)) {
-                            const clamped = Math.max(1, Math.min(10, val));
-                            setNumberOfCopies(clamped);
-                          } else if (e.target.value === '') {
-                            setNumberOfCopies(1);
-                          }
-                        }}
-                        onBlur={(e) => {
-                          const val = parseInt(e.target.value);
-                          if (isNaN(val) || val < 1) {
-                            setNumberOfCopies(1);
-                          } else if (val > 10) {
+                          // Keep whatever is typed (incl. an empty field); only a value above the
+                          // maximum is clamped immediately. Validation happens on blur.
+                          const val = parseInt(e.target.value, 10);
+                          if (!isNaN(val) && val > 10) {
+                            setNumberOfCopiesText('10');
                             setNumberOfCopies(10);
+                            return;
                           }
+                          setNumberOfCopiesText(e.target.value);
+                          if (!isNaN(val) && val >= 1) setNumberOfCopies(val);
+                        }}
+                        onBlur={() => {
+                          const val = parseInt(numberOfCopiesText, 10);
+                          const valid = isNaN(val) || val < 1 ? 1 : Math.min(10, val);
+                          setNumberOfCopies(valid);
+                          setNumberOfCopiesText(String(valid));
                         }}
                         min={1}
                         max={10}
@@ -4500,12 +5307,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                             <input
                               type="number"
                               value={customSizeValue}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                if (val === '' || (!isNaN(parseFloat(val)) && parseFloat(val) > 0)) {
-                                  setCustomSizeValue(val);
-                                }
-                              }}
+                              onChange={(e) => setCustomSizeValue(e.target.value)}
                               min="0.1"
                               step="0.1"
                               placeholder={tr('tools.splitBySize.customPlaceholder', '10')}
@@ -4525,27 +5327,11 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                           {/* Validation feedback */}
                           {customSizeValue && (() => {
                             try {
-                              const sizeNum = parseFloat(customSizeValue);
-                              if (isNaN(sizeNum) || sizeNum <= 0) {
-                                return (
-                                  <p className="text-xs text-error-400">
-                                    ⚠ {tr('tools.splitBySize.validNumber', 'Please enter a valid number')}
-                                  </p>
-                                );
-                              }
-                              
+                              // Validation happens here and on Start, never in onChange, so intermediate
+                              // keystrokes ("0", "0.", ".5") are never thrown away.
                               const customSizeStr = `${customSizeValue} ${customSizeUnit}`;
-                              const customSizeBytes = parseSizeToBytes(customSizeStr);
-                              const isValid = !minSizeBytes || customSizeBytes >= minSizeBytes;
-                              
-                              if (!isValid && minSizeBytes !== null) {
-                                return (
-                                  <p className="text-xs text-error-400">
-                                    ⚠ {tr('tools.splitBySize.minSize', 'Size must be at least')} {formatBytes(minSizeBytes)} ({tr('tools.splitBySize.largestPage', 'largest page size')})
-                                  </p>
-                                );
-                              }
-                              
+                              parseSizeToBytes(customSizeStr);
+
                               return (
                                 <p className="text-xs text-primary-400">
                                   ✓ {tr('tools.splitBySize.validSize', 'Valid size')}: {customSizeStr}
@@ -4570,14 +5356,6 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                           <span className="text-xs text-surface-400">{tr('tools.splitBySize.original', 'Original file size:')}</span>
                           <span className="text-xs font-medium text-surface-200">{formatBytes(files[0].size)}</span>
                         </div>
-                        
-                        {minSizeBytes && (
-                          <div className="flex items-center justify-between pt-2 border-t border-surface-700/50">
-                            <span className="text-xs text-surface-400">{tr('tools.splitBySize.minimumLargest', 'Minimum size (largest page):')}</span>
-                            <span className="text-xs font-medium text-warning-400">{formatBytes(minSizeBytes)}</span>
-                          </div>
-                        )}
-                        
                         {files[0].size > 0 && (() => {
                           try {
                             const sizeToUse = useCustomSize 
@@ -4631,9 +5409,22 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                     
                     {bookmarkInfo && !bookmarkInfo.hasBookmarks && (
                       <div className="p-3 rounded-lg bg-error-500/10 border border-error-500/20">
-                        <p className="text-xs text-error-400 font-medium mb-1">⚠ {tr('tools.splitByBookmarks.none', 'No bookmarks found')}</p>
+                        {/* "Could not read" (encrypted / damaged / engine) must never be reported as "has no bookmarks". */}
+                        <p className="text-xs text-error-400 font-medium mb-1">
+                          ⚠ {bookmarkInfo.error
+                            ? tr('tools.splitByBookmarks.loadFailed', 'Could not read the bookmarks')
+                            : tr('tools.splitByBookmarks.none', 'No bookmarks found')}
+                        </p>
                         <p className="text-xs text-surface-400">
-                          {tr('tools.splitByBookmarks.noOutline', 'This PDF does not have bookmarks/outline structure. Please use a PDF with bookmarks or try a different tool.')}
+                          {bookmarkInfo.error === 'encrypted'
+                            ? tr('tools.splitByBookmarks.errEncrypted', 'This PDF is password-protected or has security restrictions. Remove the password first, then upload the unlocked file.')
+                            : bookmarkInfo.error === 'engine'
+                              ? tr('tools.splitByBookmarks.errEngine', 'The PDF engine could not be loaded, so the bookmarks could not be read. Check your connection, reload the page and try again.')
+                              : bookmarkInfo.error === 'no-destinations'
+                                ? tr('tools.splitByBookmarks.errNoDestinations', 'The bookmarks of this PDF do not lead to any page (web links or external targets), so there is nothing to split at.')
+                                : bookmarkInfo.error === 'unreadable'
+                                  ? tr('tools.splitByBookmarks.errUnreadable', 'This file could not be read as a PDF. It may be damaged, empty or not a PDF at all.')
+                                  : tr('tools.splitByBookmarks.noOutline', 'This PDF does not have bookmarks/outline structure. Please use a PDF with bookmarks or try a different tool.')}
                         </p>
                       </div>
                     )}
@@ -4657,7 +5448,8 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                                 5: tr('tools.splitByBookmarks.level5', 'Level 5'),
                               };
                               const levelName = levelNames[level] || `${tr('tools.splitByBookmarks.level', 'Level')} ${level}`;
-                              const countAtLevel = bookmarkInfo.bookmarks?.filter(b => b.level === level).length || 0;
+                              // Only bookmarks that lead to a page become split points, so only those are counted.
+                              const countAtLevel = bookmarkInfo.bookmarks?.filter(b => b.level === level && b.pageIndex !== null).length || 0;
                               
                               return (
                                 <button
@@ -4679,29 +5471,46 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                           </div>
                         </div>
                         
-                        {bookmarkInfo.bookmarks && bookmarkInfo.bookmarks.length > 0 && (
-                          <div className="p-3 rounded-lg bg-surface-900/50 border border-surface-700/50 max-h-48 overflow-y-auto">
-                            <p className="text-xs text-surface-400 mb-2">{tr('tools.splitByBookmarks.atLevel', 'Bookmarks at level')} {bookmarkLevel}:</p>
-                            <div className="space-y-1">
-                              {bookmarkInfo.bookmarks
-                                .filter(b => b.level === bookmarkLevel)
-                                .slice(0, 10)
-                                .map((bookmark, idx) => (
-                                  <div key={idx} className="text-xs text-surface-300 flex items-center gap-2">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-primary-400"></span>
-                                    <span className="truncate">{bookmark.title}</span>
-                                    <span className="text-surface-500">({tr('tools.splitByBookmarks.page', 'page')} {bookmark.pageIndex + 1})</span>
-                                  </div>
-                                ))}
-                              {bookmarkInfo.bookmarks.filter(b => b.level === bookmarkLevel).length > 10 && (
-                                <p className="text-xs text-surface-500 mt-1">
-                                  ... {tr('tools.splitByBookmarks.andMore', 'and')} {bookmarkInfo.bookmarks.filter(b => b.level === bookmarkLevel).length - 10} {tr('tools.splitByBookmarks.more', 'more')}
+                        {bookmarkInfo.bookmarks && bookmarkInfo.bookmarks.length > 0 && (() => {
+                          // Listed in page order (the order the files are produced in); entries without a
+                          // page destination are not split points and are only counted as skipped.
+                          const atLevel = bookmarkInfo.bookmarks
+                            .filter(b => b.level === bookmarkLevel && b.pageIndex !== null)
+                            .sort((a, b) => (a.pageIndex ?? 0) - (b.pageIndex ?? 0));
+                          const hasFrontMatter = atLevel.length > 0 && (atLevel[0].pageIndex ?? 0) > 0;
+                          return (
+                            <>
+                              <div className="p-3 rounded-lg bg-surface-900/50 border border-surface-700/50 max-h-48 overflow-y-auto">
+                                <p className="text-xs text-surface-400 mb-2">{tr('tools.splitByBookmarks.atLevel', 'Bookmarks at level')} {bookmarkLevel}:</p>
+                                <div className="space-y-1">
+                                  {atLevel.slice(0, 10).map((bookmark, idx) => (
+                                    <div key={idx} className="text-xs text-surface-300 flex items-center gap-2">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-primary-400"></span>
+                                      <span className="truncate">{bookmark.title}</span>
+                                      <span className="text-surface-500">({tr('tools.splitByBookmarks.page', 'page')} {(bookmark.pageIndex ?? 0) + 1})</span>
+                                    </div>
+                                  ))}
+                                  {atLevel.length > 10 && (
+                                    <p className="text-xs text-surface-500 mt-1">
+                                      ... {tr('tools.splitByBookmarks.andMore', 'and')} {atLevel.length - 10} {tr('tools.splitByBookmarks.more', 'more')}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                              {bookmarkInfo.skipped > 0 && (
+                                <p className="text-xs text-surface-500 mt-2">
+                                  {tr('tools.splitByBookmarks.skipped', 'Skipped (no page destination):')} {bookmarkInfo.skipped}
                                 </p>
                               )}
-                            </div>
-                          </div>
-                        )}
-                        
+                              {hasFrontMatter && (
+                                <p className="text-xs text-surface-500 mt-2">
+                                  {tr('tools.splitByBookmarks.frontMatterNote', 'Pages before the first bookmark are saved as a separate first file.')}
+                                </p>
+                              )}
+                            </>
+                          );
+                        })()}
+
                         <p className="text-xs text-surface-500 mt-3">
                           {tr('tools.splitByBookmarks.summary', 'PDF will be split at each bookmark of level')} {bookmarkLevel}. {tr('tools.splitByBookmarks.eachCreates', 'Each bookmark will create a separate PDF file.')}
                         </p>
@@ -4719,40 +5528,45 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                     <p className="text-xs text-surface-400 mb-4">
                       {tr('tools.sanitize.desc', 'Remove all hidden data, metadata, and sensitive information from your PDF for safe sharing.')}
                     </p>
+                    {hiddenDataScan === 'scanning' && (
+                      <p className="text-xs text-surface-400 mb-3">{tr('tools.sanitize.scanning', 'Scanning the file for hidden data…')}</p>
+                    )}
+                    {hiddenDataScan === 'done' && (
+                      <p className="text-xs text-surface-300 mb-3">{tr('tools.sanitize.reviewTitle', 'Hidden data found in this file')}</p>
+                    )}
+                    {hiddenDataScan === 'failed' && (
+                      <p className="text-xs text-warning-400/80 mb-3">{tr('tools.sanitize.scanFailed', 'The file could not be scanned. Cleaning will still remove every category listed above.')}</p>
+                    )}
                     <div className="space-y-2">
-                      <div className="flex items-center gap-2 text-xs text-surface-300">
-                        <span className="w-1.5 h-1.5 rounded-full bg-success-400"></span>
-                        {tr('tools.sanitize.item.metadata', 'Metadata (author, title, dates, etc.)')}
-                      </div>
-                      <div className="flex items-center gap-2 text-xs text-surface-300">
-                        <span className="w-1.5 h-1.5 rounded-full bg-success-400"></span>
-                        {tr('tools.sanitize.item.js', 'JavaScript & Actions')}
-                      </div>
-                      <div className="flex items-center gap-2 text-xs text-surface-300">
-                        <span className="w-1.5 h-1.5 rounded-full bg-success-400"></span>
-                        {tr('tools.sanitize.item.embedded', 'Embedded Files & Attachments')}
-                      </div>
-                      <div className="flex items-center gap-2 text-xs text-surface-300">
-                        <span className="w-1.5 h-1.5 rounded-full bg-success-400"></span>
-                        {tr('tools.sanitize.item.comments', 'Comments & Annotations')}
-                      </div>
-                      <div className="flex items-center gap-2 text-xs text-surface-300">
-                        <span className="w-1.5 h-1.5 rounded-full bg-success-400"></span>
-                        {tr('tools.sanitize.item.forms', 'Form Field Data')}
-                      </div>
-                      <div className="flex items-center gap-2 text-xs text-surface-300">
-                        <span className="w-1.5 h-1.5 rounded-full bg-success-400"></span>
-                        {tr('tools.sanitize.item.layers', 'Hidden Layers')}
-                      </div>
-                      <div className="flex items-center gap-2 text-xs text-surface-300">
-                        <span className="w-1.5 h-1.5 rounded-full bg-success-400"></span>
-                        {tr('tools.sanitize.item.links', 'Cross-references & Links')}
-                      </div>
+                      {([
+                        ['metadata', tr('tools.sanitize.item.metadata', 'Metadata (author, title, dates, etc.)')],
+                        ['javascript', tr('tools.sanitize.item.js', 'JavaScript & Actions')],
+                        ['embeddedFiles', tr('tools.sanitize.item.embedded', 'Embedded Files & Attachments')],
+                        ['annotations', tr('tools.sanitize.item.comments', 'Comments & Annotations')],
+                        ['formFields', tr('tools.sanitize.item.forms', 'Form fields (filled-in values are flattened into the page; the fillable fields are removed)')],
+                        ['hiddenLayers', tr('tools.sanitize.item.layers', 'Hidden Layers')],
+                        ['links', tr('tools.sanitize.item.links', 'Cross-references & Links')],
+                      ] as Array<[keyof HiddenDataReport, string]>).map(([key, label]) => {
+                        const count = hiddenDataReport ? hiddenDataReport[key] : null;
+                        return (
+                          <div key={key} className="flex items-center gap-2 text-xs text-surface-300">
+                            <span className={`w-1.5 h-1.5 rounded-full ${count ? 'bg-warning-400' : 'bg-success-400'}`}></span>
+                            <span className="flex-1">{label}</span>
+                            {count !== null && (
+                              <span className={count ? 'text-warning-300' : 'text-surface-500'} data-testid={`sanitize-count-${key}`}>
+                                {count
+                                  ? tr('tools.sanitize.found', '{n} found').replace('{n}', String(count))
+                                  : tr('tools.sanitize.none', 'none found')}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                   <div className="pt-3 border-t border-surface-700/50">
                     <p className="text-xs text-info-400/80">
-                      ℹ️ {tr('tools.sanitize.note', 'All hidden data will be removed. The PDF content (text, images, pages) will remain unchanged.')}
+                      ℹ️ {tr('tools.sanitize.note', 'Everything listed above is removed in your browser. Pages, text, images, bookmarks and visible content stay unchanged.')}
                     </p>
                   </div>
                 </div>
@@ -4787,51 +5601,109 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                     </div>
                   )}
                   <p className="text-xs text-error-400/80">⚠️ {tr('tools.view.redact.permanent', 'Redaction is permanent and cannot be undone')}</p>
+                  <p className="text-xs text-surface-400">
+                    {tr('tools.view.redact.rasterNote', 'Pages with redactions are converted to images (text on those pages is no longer selectable or searchable). That is what makes the removal permanent — nothing under a black box can be recovered.')}
+                  </p>
                 </div>
               )}
 
 
-              {/* Invert colors */}
-              {tool.id === 'invert-colors' && (
-                <div className="p-4 rounded-xl bg-surface-800/40 border border-surface-700/50 space-y-3">
-                  <p className="text-sm font-medium text-surface-200 mb-3">{tr('tools.invert.mode', 'Inversion mode')}</p>
-                  <div className="flex gap-2">
-                    {['Full Invert', 'Dark Mode (Smart)', 'Sepia'].map((m) => (
-                      <button key={m} className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-all ${m === 'Dark Mode (Smart)' ? 'bg-primary-500/20 border border-primary-500/40 text-primary-300' : 'bg-surface-700/30 border border-surface-600/30 text-surface-400 hover:bg-surface-700/50'}`}>{m}</button>
-                    ))}
-                  </div>
-                </div>
-              )}
+              {/* Invert colors: settings card shared with grayscale, see "Grayscale / Invert colors" below */}
 
               {/* Remove annotations options */}
               {tool.id === 'remove-annotations' && (
                 <div className="p-4 rounded-xl bg-surface-800/40 border border-surface-700/50 space-y-3">
                   <p className="text-sm font-medium text-surface-200 mb-3">{tr('tools.removeAnnotations.title', 'Annotations to remove')}</p>
-                  {['Highlights', 'Sticky Notes', 'Text Comments', 'Drawing Markups', 'Stamps', 'Ink (Freehand)', 'All Annotations'].map((a) => (
-                    <label key={a} className="flex items-center gap-3 cursor-pointer group">
-                      <input type="checkbox" defaultChecked={a === 'All Annotations'} className="w-4 h-4 rounded border-surface-600 bg-surface-800 text-primary-500 focus:ring-primary-500/25" />
-                      <span className="text-sm text-surface-300 group-hover:text-surface-100 transition-colors">{a}</span>
+                  {([
+                    { group: 'highlights', label: tr('tools.settings.remove-annotations.highlights', 'Highlights') },
+                    { group: 'stickyNotes', label: tr('tools.settings.remove-annotations.stickyNotes', 'Sticky Notes') },
+                    { group: 'textComments', label: tr('tools.settings.remove-annotations.textComments', 'Text Comments') },
+                    { group: 'drawings', label: tr('tools.settings.remove-annotations.drawings', 'Drawing Markups') },
+                    { group: 'stamps', label: tr('tools.settings.remove-annotations.stamps', 'Stamps') },
+                    { group: 'ink', label: tr('tools.settings.remove-annotations.ink', 'Ink (Freehand)') },
+                    { group: 'all', label: tr('tools.settings.remove-annotations.all', 'All Annotations') },
+                  ] as Array<{ group: AnnotationGroup; label: string }>).map((a) => (
+                    <label key={a.group} className="flex items-center gap-3 cursor-pointer group">
+                      <input
+                        type="checkbox"
+                        checked={removeAnnotationGroups.includes(a.group)}
+                        onChange={(e) => toggleAnnotationGroup(a.group, e.target.checked)}
+                        className="w-4 h-4 rounded border-surface-600 bg-surface-800 text-primary-500 focus:ring-primary-500/25"
+                      />
+                      <span className="text-sm text-surface-300 group-hover:text-surface-100 transition-colors">{a.label}</span>
                     </label>
                   ))}
+                  <p className="text-xs font-medium text-surface-400 pt-2">{tr('tools.settings.remove-annotations.alsoRemove', 'Also remove')}</p>
+                  {([
+                    { group: 'links', label: tr('tools.settings.remove-annotations.links', 'Links') },
+                    { group: 'formFields', label: tr('tools.settings.remove-annotations.formFields', 'Form Fields') },
+                  ] as Array<{ group: AnnotationGroup; label: string }>).map((a) => (
+                    <label key={a.group} className="flex items-center gap-3 cursor-pointer group">
+                      <input
+                        type="checkbox"
+                        checked={removeAnnotationGroups.includes(a.group)}
+                        onChange={(e) => toggleAnnotationGroup(a.group, e.target.checked)}
+                        className="w-4 h-4 rounded border-surface-600 bg-surface-800 text-primary-500 focus:ring-primary-500/25"
+                      />
+                      <span className="text-sm text-surface-300 group-hover:text-surface-100 transition-colors">{a.label}</span>
+                    </label>
+                  ))}
+                  <p className="text-xs text-surface-500">{tr('tools.settings.remove-annotations.hint', 'Removed annotations are deleted from the file, so their text cannot be recovered.')}</p>
                 </div>
               )}
 
               {/* Crop page options */}
               {tool.id === 'crop' && (
                 <div className="p-4 rounded-xl bg-surface-800/40 border border-surface-700/50 space-y-4">
-                  <p className="text-sm font-medium text-surface-200 mb-2">{tr('tools.crop.margins', 'Crop margins (mm)')}</p>
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-sm font-medium text-surface-200">
+                      {cropUnit === 'mm' ? tr('tools.crop.margins', 'Crop margins (mm)') : tr('tools.settings.crop.marginsPt', 'Crop margins (pt)')}
+                    </p>
+                    <div className="flex items-center gap-1" role="group" aria-label={tr('tools.settings.crop.unit', 'Unit')}>
+                      {(['mm', 'pt'] as LengthUnit[]).map((u) => (
+                        <button
+                          key={u}
+                          type="button"
+                          onClick={() => switchCropUnit(u)}
+                          aria-pressed={cropUnit === u}
+                          className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${cropUnit === u ? 'bg-primary-500/20 border border-primary-500/40 text-primary-300' : 'bg-surface-700/30 border border-surface-600/30 text-surface-400 hover:bg-surface-700/50'}`}
+                        >
+                          {u}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <div className="grid grid-cols-2 gap-3">
-                    {['Top', 'Bottom', 'Left', 'Right'].map((side) => (
+                    {([
+                      { side: 'top', label: tr('tools.settings.crop.top', 'Top') },
+                      { side: 'bottom', label: tr('tools.settings.crop.bottom', 'Bottom') },
+                      { side: 'left', label: tr('tools.settings.crop.left', 'Left') },
+                      { side: 'right', label: tr('tools.settings.crop.right', 'Right') },
+                    ] as Array<{ side: 'top' | 'bottom' | 'left' | 'right'; label: string }>).map(({ side, label }) => (
                       <div key={side}>
-                        <p className="text-xs text-surface-400 mb-1">{side}</p>
-                        <input type="number" defaultValue={0} min={0} className="w-full px-3 py-2 rounded-lg bg-surface-900/50 border border-surface-600/50 text-surface-200 text-sm focus:outline-none focus:border-primary-500/50 focus:ring-1 focus:ring-primary-500/25 transition-all" />
+                        <p className="text-xs text-surface-400 mb-1">{label}</p>
+                        <input
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={cropMargins[side]}
+                          onChange={(e) => setCropMargins((prev) => ({ ...prev, [side]: e.target.value }))}
+                          className="w-full px-3 py-2 rounded-lg bg-surface-900/50 border border-surface-600/50 text-surface-200 text-sm focus:outline-none focus:border-primary-500/50 focus:ring-1 focus:ring-primary-500/25 transition-all"
+                        />
                       </div>
                     ))}
                   </div>
                   <label className="flex items-center gap-3 cursor-pointer group">
-                    <input type="checkbox" defaultChecked className="w-4 h-4 rounded border-surface-600 bg-surface-800 text-primary-500 focus:ring-primary-500/25" />
+                    <input type="checkbox" checked={cropAllPages} onChange={(e) => setCropAllPages(e.target.checked)} className="w-4 h-4 rounded border-surface-600 bg-surface-800 text-primary-500 focus:ring-primary-500/25" />
                     <span className="text-sm text-surface-300 group-hover:text-surface-100 transition-colors">{tr('tools.crop.applyAll', 'Apply to all pages')}</span>
                   </label>
+                  {!cropAllPages && (
+                    <div>
+                      <p className="text-xs text-surface-400 mb-2">{tr('tools.settings.crop.pages', 'Pages to crop')}</p>
+                      <PageSelector totalPages={totalPages} value={pageRange} onChange={handlePageRangeChange} />
+                    </div>
+                  )}
+                  <p className="text-xs text-surface-500">{tr('tools.settings.crop.hint', 'Margins are measured from the page edges as displayed. The content underneath is kept; only the visible area shrinks.')}</p>
                 </div>
               )}
 
@@ -4911,7 +5783,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                         type="text"
                         value={qrContent}
                         onChange={(e) => setQrContent(e.target.value)}
-                        placeholder="https://example.com or any text"
+                        placeholder={tr('tools.qrCode.contentPlaceholder', 'https://example.com or any text')}
                         className="w-full px-4 py-2.5 rounded-lg bg-surface-900/50 border border-surface-600/50 text-surface-200 placeholder-surface-500 text-sm focus:outline-none focus:border-primary-500/50 focus:ring-1 focus:ring-primary-500/25 transition-all"
                       />
                     </div>
@@ -4947,22 +5819,22 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                       <div className="grid grid-cols-3 gap-2">
                         {(
                           [
-                            ['Top Left', { x: 0.08, y: 0.08 }],
-                            ['Top Center', { x: 0.5, y: 0.08 }],
-                            ['Top Right', { x: 0.92, y: 0.08 }],
-                            ['Center Left', { x: 0.08, y: 0.5 }],
-                            ['Center', { x: 0.5, y: 0.5 }],
-                            ['Center Right', { x: 0.92, y: 0.5 }],
-                            ['Bottom Left', { x: 0.08, y: 0.92 }],
-                            ['Bottom Center', { x: 0.5, y: 0.92 }],
-                            ['Bottom Right', { x: 0.92, y: 0.92 }],
+                            ['topLeft', 'Top Left', { x: 0.08, y: 0.08 }],
+                            ['topCenter', 'Top Center', { x: 0.5, y: 0.08 }],
+                            ['topRight', 'Top Right', { x: 0.92, y: 0.08 }],
+                            ['centerLeft', 'Center Left', { x: 0.08, y: 0.5 }],
+                            ['center', 'Center', { x: 0.5, y: 0.5 }],
+                            ['centerRight', 'Center Right', { x: 0.92, y: 0.5 }],
+                            ['bottomLeft', 'Bottom Left', { x: 0.08, y: 0.92 }],
+                            ['bottomCenter', 'Bottom Center', { x: 0.5, y: 0.92 }],
+                            ['bottomRight', 'Bottom Right', { x: 0.92, y: 0.92 }],
                           ] as const
-                        ).map(([label, pos]) => {
+                        ).map(([key, label, pos]) => {
                           const active =
                             Math.abs(qrPosition.x - pos.x) < 0.04 && Math.abs(qrPosition.y - pos.y) < 0.04;
                           return (
                             <button
-                              key={label}
+                              key={key}
                               type="button"
                               onClick={() => setQrPosition({ x: pos.x, y: pos.y })}
                               className={`px-2 py-2 rounded-lg text-xs font-medium transition-all ${
@@ -4971,7 +5843,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                                   : 'bg-surface-700/30 border border-surface-600/30 text-surface-400 hover:bg-surface-700/50'
                               }`}
                             >
-                              {label}
+                              {tr(`tools.codePosition.${key}`, label)}
                             </button>
                           );
                         })}
@@ -5042,10 +5914,10 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                         onChange={(e) => setBarcodeData(e.target.value)}
                         placeholder={
                           barcodeFormat === 'QR'
-                            ? 'https://… or text'
+                            ? tr('tools.barcode.dataPlaceholderQr', 'https://… or text')
                             : barcodeFormat === 'EAN13'
                               ? '5901234123457'
-                              : 'Enter data…'
+                              : tr('tools.barcode.dataPlaceholder', 'Enter data…')
                         }
                         className="w-full px-4 py-2.5 rounded-lg bg-surface-900/50 border border-surface-600/50 text-surface-200 placeholder-surface-500 text-sm focus:outline-none focus:border-primary-500/50 focus:ring-1 focus:ring-primary-500/25 transition-all"
                       />
@@ -5096,22 +5968,22 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                       <div className="grid grid-cols-3 gap-2">
                         {(
                           [
-                            ['Top Left', { x: 0.08, y: 0.08 }],
-                            ['Top Center', { x: 0.5, y: 0.08 }],
-                            ['Top Right', { x: 0.92, y: 0.08 }],
-                            ['Center Left', { x: 0.08, y: 0.5 }],
-                            ['Center', { x: 0.5, y: 0.5 }],
-                            ['Center Right', { x: 0.92, y: 0.5 }],
-                            ['Bottom Left', { x: 0.08, y: 0.92 }],
-                            ['Bottom Center', { x: 0.5, y: 0.92 }],
-                            ['Bottom Right', { x: 0.92, y: 0.92 }],
+                            ['topLeft', 'Top Left', { x: 0.08, y: 0.08 }],
+                            ['topCenter', 'Top Center', { x: 0.5, y: 0.08 }],
+                            ['topRight', 'Top Right', { x: 0.92, y: 0.08 }],
+                            ['centerLeft', 'Center Left', { x: 0.08, y: 0.5 }],
+                            ['center', 'Center', { x: 0.5, y: 0.5 }],
+                            ['centerRight', 'Center Right', { x: 0.92, y: 0.5 }],
+                            ['bottomLeft', 'Bottom Left', { x: 0.08, y: 0.92 }],
+                            ['bottomCenter', 'Bottom Center', { x: 0.5, y: 0.92 }],
+                            ['bottomRight', 'Bottom Right', { x: 0.92, y: 0.92 }],
                           ] as const
-                        ).map(([label, pos]) => {
+                        ).map(([key, label, pos]) => {
                           const active =
                             Math.abs(barcodePosition.x - pos.x) < 0.04 && Math.abs(barcodePosition.y - pos.y) < 0.04;
                           return (
                             <button
-                              key={label}
+                              key={key}
                               type="button"
                               onClick={() => setBarcodePosition({ x: pos.x, y: pos.y })}
                               className={`px-2 py-2 rounded-lg text-xs font-medium transition-all ${
@@ -5120,7 +5992,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                                   : 'bg-surface-700/30 border border-surface-600/30 text-surface-400 hover:bg-surface-700/50'
                               }`}
                             >
-                              {label}
+                              {tr(`tools.codePosition.${key}`, label)}
                             </button>
                           );
                         })}
@@ -5159,12 +6031,49 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                   <p className="text-xs text-surface-500">
                     {tr(
                       'tools.bookmarks.replaceHint',
-                      'Existing bookmarks in the file are replaced with this list. Each entry appears in the PDF reader’s bookmarks panel.',
+                      'Bookmarks already in the file are loaded below. Saving writes this list back as the document outline, replacing the previous one.',
                     )}
                   </p>
+                  {bookmarksFromFile > 0 && (
+                    <p className="text-xs text-primary-300/90">
+                      {tr('tools.bookmarks.loadedExisting', '{count} bookmarks loaded from the file').replace('{count}', String(bookmarksFromFile))}
+                    </p>
+                  )}
                   <div className="space-y-2">
-                    {bookmarkRows.map((row) => (
-                      <div key={row.id} className="flex items-center gap-2">
+                    {bookmarkRows.map((row, idx) => {
+                      const prevLevel = idx > 0 ? bookmarkRows[idx - 1].level : -1;
+                      const canIndent = row.level < prevLevel + 1;
+                      const swapWith = (other: number) =>
+                        setBookmarkRows((prev) => {
+                          if (other < 0 || other >= prev.length) return prev;
+                          const next = [...prev];
+                          [next[idx], next[other]] = [next[other], next[idx]];
+                          return next;
+                        });
+                      const setLevel = (level: number) =>
+                        setBookmarkRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, level } : r)));
+                      return (
+                      <div key={row.id} className="flex items-center gap-2" style={{ paddingLeft: Math.min(row.level, 6) * 20 }}>
+                        <div className="flex flex-col shrink-0 -my-1">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => swapWith(idx - 1)}
+                            className="p-0.5 rounded text-surface-500 hover:text-surface-200 hover:bg-surface-700/50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                            aria-label={tr('tools.bookmarks.moveUp', 'Move up')}
+                          >
+                            <ChevronUp size={14} strokeWidth={2} />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === bookmarkRows.length - 1}
+                            onClick={() => swapWith(idx + 1)}
+                            className="p-0.5 rounded text-surface-500 hover:text-surface-200 hover:bg-surface-700/50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                            aria-label={tr('tools.bookmarks.moveDown', 'Move down')}
+                          >
+                            <ChevronDown size={14} strokeWidth={2} />
+                          </button>
+                        </div>
                         <input
                           type="text"
                           value={row.title}
@@ -5195,6 +6104,24 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                         />
                         <button
                           type="button"
+                          disabled={row.level === 0}
+                          onClick={() => setLevel(row.level - 1)}
+                          className="p-2 rounded-lg text-surface-500 hover:text-surface-200 hover:bg-surface-700/50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                          aria-label={tr('tools.bookmarks.outdent', 'Move up one level')}
+                        >
+                          <ChevronLeft size={16} strokeWidth={2} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!canIndent}
+                          onClick={() => setLevel(row.level + 1)}
+                          className="p-2 rounded-lg text-surface-500 hover:text-surface-200 hover:bg-surface-700/50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                          aria-label={tr('tools.bookmarks.indent', 'Nest under the previous bookmark')}
+                        >
+                          <ChevronRight size={16} strokeWidth={2} />
+                        </button>
+                        <button
+                          type="button"
                           disabled={bookmarkRows.length <= 1}
                           onClick={() =>
                             setBookmarkRows((prev) => prev.filter((r) => r.id !== row.id))
@@ -5205,7 +6132,8 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                           <Trash2 size={16} strokeWidth={2} />
                         </button>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                   <button
                     type="button"
@@ -5216,6 +6144,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                           id: `bm-${Date.now()}`,
                           title: tr('tools.bookmarks.newTitle', 'New bookmark'),
                           pageNumber: totalPages ? Math.min(prev.length + 1, totalPages) : 1,
+                          level: prev.length ? prev[prev.length - 1].level : 0,
                         },
                       ])
                     }
@@ -5244,6 +6173,11 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                       'Drag the rectangle on the preview to position the clickable area. URLs open in the browser when the reader clicks the link.',
                     )}
                   </p>
+                  {hyperlinkWarning && (
+                    <div className="p-2 rounded-lg bg-warning-500/10 border border-warning-500/20">
+                      <p className="text-xs text-warning-300">{hyperlinkWarning}</p>
+                    </div>
+                  )}
                   <div className="space-y-3">
                     {hyperlinkRows.map((row) => {
                       const selected = row.id === selectedHyperlinkId;
@@ -5257,6 +6191,8 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                             setHyperlinkPreviewPage(row.pageNumber);
                           }}
                           onKeyDown={(e) => {
+                            // Only the card itself: keys typed into its inputs / buttons must keep working.
+                            if (e.target !== e.currentTarget) return;
                             if (e.key === 'Enter' || e.key === ' ') {
                               e.preventDefault();
                               setSelectedHyperlinkId(row.id);
@@ -5294,10 +6230,21 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                                 value={row.pageNumber}
                                 onChange={(e) => {
                                   const n = parseInt(e.target.value, 10);
+                                  const page = Number.isFinite(n) ? n : 1;
+                                  // The stored value is clamped on blur so multi-digit typing stays possible;
+                                  // the preview follows the (clamped) page right away so the box can be positioned.
+                                  const shown = Math.min(Math.max(1, page), totalPages ?? page);
+                                  setHyperlinkRows((prev) =>
+                                    prev.map((r) => (r.id === row.id ? { ...r, pageNumber: page } : r)),
+                                  );
+                                  setSelectedHyperlinkId(row.id);
+                                  setHyperlinkPreviewPage(shown);
+                                }}
+                                onBlur={() => {
                                   setHyperlinkRows((prev) =>
                                     prev.map((r) =>
                                       r.id === row.id
-                                        ? { ...r, pageNumber: Number.isFinite(n) ? n : 1 }
+                                        ? { ...r, pageNumber: Math.min(Math.max(1, r.pageNumber), totalPages ?? r.pageNumber) }
                                         : r,
                                     ),
                                   );
@@ -5385,6 +6332,79 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                       onPreviewPageChange={setHyperlinkPreviewPage}
                     />
                   )}
+                </div>
+              )}
+
+              {/* Attachment picker */}
+              {tool.id === 'add-attachments' && (
+                <div className="p-4 rounded-xl bg-surface-800/40 border border-surface-700/50 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-medium text-surface-200 flex items-center gap-2">
+                      <Paperclip size={16} strokeWidth={2} className="text-surface-400" />
+                      {tr('tools.attachments.title', 'Files to embed')}
+                    </p>
+                    {attachmentFiles.length > 0 && (
+                      <p className="text-xs text-surface-500">
+                        {tr('tools.attachments.summary', '{count} file(s), {size} in total')
+                          .replace('{count}', String(attachmentFiles.length))
+                          .replace('{size}', formatBytes(attachmentFiles.reduce((sum, f) => sum + f.size, 0)))}
+                      </p>
+                    )}
+                  </div>
+                  <p className="text-xs text-surface-500">
+                    {tr(
+                      'tools.attachments.hint',
+                      'Any file type works (images, documents, spreadsheets, data). Readers show them in the attachments panel; the pages stay unchanged.',
+                    )}
+                  </p>
+                  {attachmentFiles.length === 0 ? (
+                    <p className="text-xs text-surface-500 italic">{tr('tools.attachments.empty', 'No files selected yet.')}</p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {attachmentFiles.map((f, idx) => (
+                        <li
+                          key={`${f.name}-${f.size}-${f.lastModified}-${idx}`}
+                          className="flex items-center gap-3 p-2.5 rounded-lg bg-surface-900/40 border border-surface-700/40"
+                        >
+                          <FileText size={16} strokeWidth={2} className="text-surface-400 shrink-0" />
+                          <span className="flex-1 min-w-0 truncate text-sm text-surface-200" title={f.name}>{f.name}</span>
+                          <span className="text-xs text-surface-500 shrink-0 tabular-nums">{formatBytes(f.size)}</span>
+                          <button
+                            type="button"
+                            onClick={() => setAttachmentFiles((prev) => prev.filter((_, i) => i !== idx))}
+                            className="p-1.5 rounded-lg text-surface-500 hover:text-error-400 hover:bg-surface-700/50 transition-colors"
+                            aria-label={tr('tools.attachments.remove', 'Remove attachment')}
+                          >
+                            <X size={14} strokeWidth={2} />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <label
+                    htmlFor="tool-attachment-input"
+                    className="inline-flex items-center gap-1 cursor-pointer text-primary-400 hover:text-primary-300 text-sm font-medium"
+                  >
+                    <Plus size={16} strokeWidth={2} />
+                    {attachmentFiles.length > 0
+                      ? tr('tools.attachments.addMore', 'Add more files')
+                      : tr('tools.attachments.pick', 'Choose files')}
+                  </label>
+                  <input
+                    id="tool-attachment-input"
+                    type="file"
+                    multiple
+                    className="sr-only"
+                    onChange={(e) => {
+                      const picked = Array.from(e.target.files ?? []);
+                      if (picked.length > 0) {
+                        setAttachmentFiles((prev) => [...prev, ...picked]);
+                        setError(null);
+                      }
+                      // Allow picking the same file again after removing it.
+                      e.target.value = '';
+                    }}
+                  />
                 </div>
               )}
 
@@ -5486,15 +6506,68 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                 </div>
               )}
 
-              {/* Grayscale mode */}
-              {tool.id === 'grayscale' && (
-                <div className="p-4 rounded-xl bg-surface-800/40 border border-surface-700/50">
-                  <p className="text-sm font-medium text-surface-200 mb-3">{tr('tools.grayscale.method', 'Grayscale method')}</p>
-                  <div className="flex gap-2">
-                    {['Luminosity', 'Average', 'Desaturation'].map((m) => (
-                      <button key={m} className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-all ${m === 'Luminosity' ? 'bg-primary-500/20 border border-primary-500/40 text-primary-300' : 'bg-surface-700/30 border border-surface-600/30 text-surface-400 hover:bg-surface-700/50'}`}>{m}</button>
-                    ))}
+              {/* Grayscale / Invert colors: pixel method, output resolution, before/after preview of page 1 */}
+              {(tool.id === 'grayscale' || tool.id === 'invert-colors') && (
+                <div className="p-4 rounded-xl bg-surface-800/40 border border-surface-700/50 space-y-4">
+                  <div>
+                    <p className="text-sm font-medium text-surface-200 mb-3">
+                      {tool.id === 'grayscale' ? tr('tools.settings.grayscale.method', 'Grayscale method') : tr('tools.settings.invert-colors.mode', 'Inversion mode')}
+                    </p>
+                    <div className="flex gap-2">
+                      {tool.id === 'grayscale'
+                        ? GRAYSCALE_METHODS.map((m) => (
+                            <button key={m} type="button" aria-pressed={grayscaleMethod === m} onClick={() => setGrayscaleMethod(m)} className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-all ${grayscaleMethod === m ? 'bg-primary-500/20 border border-primary-500/40 text-primary-300' : 'bg-surface-700/30 border border-surface-600/30 text-surface-400 hover:bg-surface-700/50'}`}>{tr(`tools.settings.grayscale.methods.${m}`, GRAYSCALE_METHOD_LABELS[m])}</button>
+                          ))
+                        : INVERT_MODES.map((m) => (
+                            <button key={m} type="button" aria-pressed={invertMode === m} onClick={() => setInvertMode(m)} className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-all ${invertMode === m ? 'bg-primary-500/20 border border-primary-500/40 text-primary-300' : 'bg-surface-700/30 border border-surface-600/30 text-surface-400 hover:bg-surface-700/50'}`}>{tr(`tools.settings.invert-colors.modes.${m}`, INVERT_MODE_LABELS[m])}</button>
+                          ))}
+                    </div>
+                    <p className="text-xs text-surface-500 mt-2">
+                      {tool.id === 'grayscale' ? tr(`tools.settings.grayscale.methodHint.${grayscaleMethod}`, '') : tr(`tools.settings.invert-colors.modeHint.${invertMode}`, '')}
+                    </p>
                   </div>
+                  <div>
+                    <p className="text-sm font-medium text-surface-200 mb-2">{tr(`tools.settings.${tool.id}.resolution`, 'Output resolution')}</p>
+                    <div className="flex gap-2">
+                      {RASTER_DPI_CHOICES.map((d) => (
+                        <button key={d} type="button" aria-pressed={rasterDpi === d} onClick={() => setRasterDpi(d)} className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all ${rasterDpi === d ? 'bg-primary-500/20 border border-primary-500/40 text-primary-300' : 'bg-surface-700/30 border border-surface-600/30 text-surface-400 hover:bg-surface-700/50'}`}>{tr(`tools.settings.${tool.id}.dpi${d}`, RASTER_DPI_LABELS[d])}</button>
+                      ))}
+                    </div>
+                    <p className="text-xs text-surface-500 mt-2">{tr(`tools.settings.${tool.id}.resolutionHint`, 'Higher resolution gives sharper pages but a larger file.')}</p>
+                  </div>
+                  <div data-preview={tool.id}>
+                    <p className="text-sm font-medium text-surface-200 mb-2">{tr(`tools.settings.${tool.id}.preview`, 'Preview of page 1')}</p>
+                    {rasterPreview && typeof rasterPreview === 'object' ? (
+                      <div className="grid grid-cols-2 gap-3">
+                        <figure className="min-w-0">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={rasterPreview.before} alt="" className="w-full rounded-lg border border-surface-700/50 bg-white" />
+                          <figcaption className="text-xs text-surface-400 mt-1 text-center">{tr(`tools.settings.${tool.id}.before`, 'Original')}</figcaption>
+                        </figure>
+                        <figure className="min-w-0">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={rasterPreview.after} alt="" className="w-full rounded-lg border border-surface-700/50 bg-white" />
+                          <figcaption className="text-xs text-surface-400 mt-1 text-center">{tr(`tools.settings.${tool.id}.after`, tool.id === 'grayscale' ? 'Grayscale' : 'Result')}</figcaption>
+                        </figure>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-surface-500">
+                        {rasterPreview === 'failed'
+                          ? tr(`tools.settings.${tool.id}.previewFailed`, 'Preview unavailable for this file.')
+                          : tr(`tools.settings.${tool.id}.previewLoading`, 'Rendering preview…')}
+                      </p>
+                    )}
+                  </div>
+                  {isProcessing && rasterProgress && (
+                    <p className="text-xs text-primary-300" aria-live="polite">
+                      {tr(`tools.settings.${tool.id}.progress`, 'Processing page {done} of {total}…').replace('{done}', String(rasterProgress.done)).replace('{total}', String(rasterProgress.total))}
+                    </p>
+                  )}
+                  <p className="text-xs text-surface-500">
+                    {tool.id === 'grayscale'
+                      ? tr('tools.settings.grayscale.note', 'Every page becomes a grayscale image at the chosen resolution. The original text stays selectable and searchable underneath and links keep working; form fields and comments are flattened into the image.')
+                      : tr('tools.settings.invert-colors.note', 'Every page becomes an image at the chosen resolution. The original text stays selectable and searchable underneath and links keep working; form fields and comments are flattened into the image.')}
+                  </p>
                 </div>
               )}
 
@@ -5588,7 +6661,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                   </div>
                   <div className="pt-3 border-t border-surface-700/50">
                     <p className="text-xs text-info-400/80">
-                      ℹ️ {tr('tools.certificate.note', 'Note: A visual signature will be added to the PDF with certificate information. For full digital signature support, server-side processing may be required.')}
+                      ℹ️ {tr('tools.certificate.note', "Your PDF is signed in your browser with the private key of your certificate (PKCS#7 detached signature, SHA-256). Viewers such as Adobe Acrobat validate it and show any later change to the document. A self-signed or untrusted certificate is shown as 'unknown trust' until the recipient trusts it; no timestamp (TSA) is added.")}
                     </p>
                   </div>
                 </div>
@@ -5597,24 +6670,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
           )}
 
           {/* Error message */}
-          {error && (
-            <div className="mb-6 p-4 rounded-xl border border-error-500/30 bg-error-500/5 animate-fade-in">
-              <div className="flex items-start gap-3">
-                <X size={20} strokeWidth={2} className="text-error-400 flex-shrink-0 mt-0.5" />
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-error-300 mb-1">{tr('common.error', 'Error')}</p>
-                  <p className="text-sm text-error-400/80">{error}</p>
-                </div>
-                <button
-                  onClick={() => setError(null)}
-                  className="text-error-400 hover:text-error-300 transition-colors"
-                  aria-label={tr('common.dismissError', 'Dismiss error')}
-                >
-                  <X size={16} strokeWidth={2} />
-                </button>
-              </div>
-            </div>
-          )}
+          {errorBanner}
 
           {/* Action Button */}
           {files.length > 0 && (
@@ -5709,25 +6765,8 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
           onClose={() => setIsPositionSelectorOpen(false)}
           pdfFile={files[0]}
           signatureData={
-            signatureType === 'type' 
-              ? (() => {
-                  // Create a temporary canvas for typed signature preview
-                  const canvas = document.createElement('canvas');
-                  canvas.width = 400;
-                  canvas.height = 150;
-                  const ctx = canvas.getContext('2d');
-                  if (ctx && typedSignature) {
-                    // Transparent background
-                    ctx.clearRect(0, 0, canvas.width, canvas.height);
-                    ctx.fillStyle = '#000000';
-                    ctx.font = `${signatureFontSize * 2}px Helvetica, Arial, sans-serif`;
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillText(typedSignature, canvas.width / 2, canvas.height / 2);
-                    return canvas.toDataURL();
-                  }
-                  return '';
-                })()
+            signatureType === 'type'
+              ? typedSignaturePreviewDataUrl(typedSignature, Math.max(8, Math.min(72, signatureFontSize)))
               : signatureData
           }
           signatureType={signatureType}
@@ -5750,6 +6789,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
           isOpen={isRedactSelectorOpen}
           onClose={() => setIsRedactSelectorOpen(false)}
           pdfFile={files[0]}
+          initialRedactions={redactions}
           onRedactionsSelected={(newRedactions) => {
             setRedactions(newRedactions);
             setIsRedactSelectorOpen(false);

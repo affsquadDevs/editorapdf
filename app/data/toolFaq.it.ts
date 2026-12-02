@@ -283,4 +283,34 @@ export const toolFaqIt: Record<string, FAQItem[]> = {
     { question: "Perché dovrei incorporare i file invece di inviarli separatamente?", answer: "Raggruppare tutto in un unico PDF mantiene i materiali correlati organizzati e garantisce che i file di supporto non vadano persi durante l'invio. È utile per abbinare un foglio di calcolo a un report finanziario, allegare prove a un atto legale o inviare i dati di origine insieme a un articolo di ricerca." },
     { question: "È gratuito e i miei file restano privati?", answer: "Sì a entrambe le domande. L'incorporamento avviene localmente nel tuo browser senza alcun caricamento su un server, così fascicoli e set di dati riservati restano sul tuo dispositivo. Lo strumento è gratuito, senza registrazione, login o filigrane." },
   ],
+  "pdf-to-pptx": [
+    { question: "Come funziona la conversione da PDF a PowerPoint?", answer: "Ogni pagina del PDF viene renderizzata come immagine ad alta risoluzione e inserita in una diapositiva dedicata, così la presentazione appare esattamente come il documento originale. Le dimensioni della diapositiva seguono le proporzioni della pagina, quindi le pagine verticali e orizzontali non vengono deformate." },
+    { question: "Posso convertire solo alcune pagine?", answer: "Sì. Inserisci un intervallo di pagine come 1-3 o un elenco come 2,5,8 prima di convertire. Se lasci il campo vuoto, l’intero documento viene convertito in un unico file PPTX." },
+    { question: "Il mio PDF viene caricato su un server?", answer: "No. La conversione avviene interamente nel browser, quindi il documento non lascia mai il tuo dispositivo. Lo strumento è gratuito e non richiede alcun account." },
+  ],
+  "html-to-pdf": [
+    { question: "Quali file HTML posso convertire?", answer: "Carica un file .html o .htm salvato sul tuo dispositivo. Il contenuto della pagina viene impaginato su pagine PDF, così da poterlo condividere o stampare senza browser." },
+    { question: "Posso convertire una pagina web tramite URL?", answer: "Non con questo strumento: funziona offline nel browser e non può scaricare altri siti. Salva prima la pagina come file HTML (Ctrl/Cmd+S nel browser), poi carica quel file." },
+    { question: "La conversione è privata e gratuita?", answer: "Sì. Tutto avviene localmente nel browser, il file non viene mai caricato e non ci sono registrazione né filigrane." },
+  ],
+  "word-to-pdf": [
+    { question: "Quali formati Word sono supportati?", answer: "Carica un documento .docx (Word 2007 o successivo). Testo, titoli, elenchi e formattazione di base vengono impaginati su pagine PDF apribili con qualsiasi lettore PDF." },
+    { question: "La formattazione verrà mantenuta?", answer: "Paragrafi, titoli, grassetto e corsivo, elenchi e tabelle vengono mantenuti. Layout molto complessi, font personalizzati o oggetti incorporati potrebbero apparire leggermente diversi rispetto a Word." },
+    { question: "Il mio documento viene caricato da qualche parte?", answer: "No. La conversione avviene nel browser, quindi il documento resta sul tuo dispositivo. Lo strumento è gratuito, senza account né filigrana." },
+  ],
+  "excel-to-pdf": [
+    { question: "Quali formati di foglio di calcolo posso convertire?", answer: "Carica una cartella di lavoro .xlsx (Excel 2007 o successivo). Ogni foglio viene impaginato come tabella su pagine PDF, così i dati si possono condividere o stampare senza Excel." },
+    { question: "Cosa succede con le cartelle di lavoro con più fogli?", answer: "Ogni foglio viene convertito in ordine e inizia su una nuova pagina, con il nome del foglio come intestazione. Le tabelle larghe vengono suddivise su più pagine in modo da non perdere alcuna colonna." },
+    { question: "La conversione è privata?", answer: "Sì. La cartella di lavoro viene elaborata localmente nel browser e mai caricata, quindi i dati finanziari o personali restano sul tuo dispositivo. Lo strumento è gratuito e non richiede account." },
+  ],
+  "metadata": [
+    { question: "Quali campi dei metadati posso modificare?", answer: "Titolo, autore, oggetto, parole chiave, creatore e produttore. I valori attuali vengono mostrati dopo il caricamento, così puoi correggere o svuotare ogni campo prima di salvare." },
+    { question: "Modificare i metadati cambia il contenuto delle pagine?", answer: "No. Viene aggiornato solo il dizionario delle informazioni del documento; pagine, testo e immagini restano esattamente come prima." },
+    { question: "Il mio file viene caricato per modificare i metadati?", answer: "No. Il file viene letto e riscritto localmente nel browser, quindi nulla lascia il tuo dispositivo. Lo strumento è gratuito e non richiede account." },
+  ],
+  "ocr": [
+    { question: "Cosa fa l’OCR al mio PDF scansionato?", answer: "Riconosce il testo stampato su ogni pagina scansionata e aggiunge un livello di testo invisibile e selezionabile sopra l’immagine originale, così il documento diventa ricercabile e copiabile pur restando identico." },
+    { question: "Quali lingue sono supportate?", answer: "Scegli la lingua di riconoscimento prima di avviare l’OCR; le lingue con alfabeto latino come inglese, tedesco, francese, spagnolo e italiano danno i risultati migliori. Scegli la lingua corrispondente al documento per un testo accurato." },
+    { question: "L’OCR viene eseguito su un server?", answer: "No. Il riconoscimento avviene nel browser, sul tuo dispositivo, quindi contratti o documenti scansionati non vengono mai caricati. Per documenti lunghi può richiedere un po’ di tempo, a seconda del computer." },
+  ],
 };
