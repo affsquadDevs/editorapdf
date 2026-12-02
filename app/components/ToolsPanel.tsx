@@ -13,10 +13,10 @@ import {
   Award,
   // Convert
   Image, FileImage, FileText, Table, AlignLeft, TableProperties,
-  Code, Hash, Presentation, Globe, Sheet,
+  Code, Hash, Presentation, Globe, Sheet, ScanText,
   // Edit & Enhance
   Minimize2, Droplets, ListOrdered, PenLine, Crop,
-  Maximize2, Contrast, Moon, Layers, MessageSquareX,
+  Maximize2, Contrast, Moon, Layers, MessageSquareX, FileCog,
   // Content & Media
   ImageDown, ImageOff, Zap, QrCode, ScanBarcode, BookMarked,
   Link2, Paperclip,
@@ -179,6 +179,10 @@ const toolCategories: ToolCategory[] = [
         id: 'excel-to-pdf', title: 'Excel to PDF', description: 'Convert XLSX spreadsheets to PDF', color: 'success',
         icon: <Sheet size={ICON_SIZE} strokeWidth={ICON_STROKE} />,
       },
+      {
+        id: 'ocr', title: 'OCR PDF', description: 'Recognize text in scanned PDFs and make them searchable', color: 'accent',
+        icon: <ScanText size={ICON_SIZE} strokeWidth={ICON_STROKE} />,
+      },
     ],
   },
 
@@ -225,6 +229,10 @@ const toolCategories: ToolCategory[] = [
       {
         id: 'remove-annotations', title: 'Remove Annotations', description: 'Strip all comments, highlights, and notes', color: 'error',
         icon: <MessageSquareX size={ICON_SIZE} strokeWidth={ICON_STROKE} />,
+      },
+      {
+        id: 'metadata', title: 'Edit Metadata', description: 'View and edit title, author, subject, and keywords', color: 'info',
+        icon: <FileCog size={ICON_SIZE} strokeWidth={ICON_STROKE} />,
       },
     ],
   },

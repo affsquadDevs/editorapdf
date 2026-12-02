@@ -1,8 +1,13 @@
-import { PDFDocument } from 'pdf-lib';
 import { parsePageRange } from './splitPdf';
+import { loadPdfLib, PdfToolError } from './pdfErrors';
+import { planDelete, pruneUnreachableObjects, rearrangePages } from './pageOps';
 
 /**
- * Delete pages from a PDF
+ * Delete pages from a PDF.
+ *
+ * Works in place on the loaded document (no copyPages into an empty file), so links between the
+ * remaining pages, bookmarks, form fields, named destinations, hidden layers and metadata survive,
+ * while the removed pages - and everything only they referenced - are really gone from the bytes.
  * @param file PDF file
  * @param pageRangeString Page range string (e.g., "1-3, 5, 8-10")
  * @returns PDF bytes with pages removed
@@ -12,51 +17,27 @@ export async function deletePages(
   pageRangeString: string
 ): Promise<Uint8Array> {
   if (!pageRangeString.trim()) {
-    throw new Error('Please specify which pages to delete');
+    throw new PdfToolError('INVALID_PAGE_RANGE', 'Please specify which pages to delete');
   }
 
-  // Load the source PDF
-  const arrayBuffer = await file.arrayBuffer();
-  const sourcePdf = await PDFDocument.load(arrayBuffer);
-  const totalPages = sourcePdf.getPageCount();
+  const doc = await loadPdfLib(file, { updateMetadata: false });
+  const totalPages = doc.getPageCount();
 
-  // Parse page ranges to get all pages to delete
   const pagesToDelete = parsePageRange(pageRangeString, totalPages);
 
+  // Selection guards are INVALID_PAGE_RANGE so the UI shows them verbatim instead of a generic text.
   if (pagesToDelete.length === 0) {
-    throw new Error('No valid pages found in the specified range');
+    throw new PdfToolError('INVALID_PAGE_RANGE', 'No valid pages found in the specified range');
   }
 
-  // Check if trying to delete all pages
   if (pagesToDelete.length === totalPages) {
-    throw new Error(`Cannot delete all ${totalPages} pages. At least one page must remain.`);
+    throw new PdfToolError('INVALID_PAGE_RANGE', `Cannot delete all ${totalPages} pages. At least one page must remain.`);
   }
 
-  // Create new PDF with remaining pages
-  const newPdf = await PDFDocument.create();
-  
-  // Copy all pages except the ones to delete
-  const pagesToKeep: number[] = [];
-  for (let i = 0; i < totalPages; i++) {
-    if (!pagesToDelete.includes(i)) {
-      pagesToKeep.push(i);
-    }
-  }
-
-  if (pagesToKeep.length === 0) {
-    throw new Error('Cannot delete all pages. At least one page must remain.');
-  }
-
-  // Copy remaining pages
-  const copiedPages = await newPdf.copyPages(sourcePdf, pagesToKeep);
-  
-  // Add pages to new PDF
-  copiedPages.forEach((page) => {
-    newPdf.addPage(page);
-  });
-
-  // Save the PDF
-  return newPdf.save();
+  rearrangePages(doc, planDelete(totalPages, pagesToDelete));
+  // The prune is what removes the deleted pages' objects from the file; not optional.
+  pruneUnreachableObjects(doc);
+  return doc.save();
 }
 
 /**

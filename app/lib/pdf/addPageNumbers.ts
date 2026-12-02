@@ -1,13 +1,43 @@
-import { PDFDocument, rgb } from 'pdf-lib';
-import { parsePageRange } from './splitPdf';
+import { rgb } from 'pdf-lib';
+import { loadPdfLib, PdfToolError } from './pdfErrors';
+import { isAllPages, parsePageRanges } from './pageRange';
+import { getPageView, placeTextInView } from './pageGeometry';
+import { prepareText, UnsupportedCharactersError } from './unicodeText';
+
+export type PageNumberPosition = 'top-left' | 'top-center' | 'top-right' | 'bottom-left' | 'bottom-center' | 'bottom-right';
 
 export interface PageNumberOptions {
-  position?: 'top-left' | 'top-center' | 'top-right' | 'bottom-left' | 'bottom-center' | 'bottom-right';
-  format?: string; // Format string, e.g., "{page} of {total}" or "Page {page}"
-  startNumber?: number; // Starting page number
+  position?: PageNumberPosition;
+  /** Format string with `{page}` and `{total}` placeholders, e.g. "Page {page} of {total}". */
+  format?: string;
+  /** Number printed on the first numbered page (default 1). */
+  startNumber?: number;
   fontSize?: number;
-  pageRange?: string; // Pages to number (default: all)
+  /** Pages to number (default: all). */
+  pageRange?: string;
+  /** Leave the first N pages (cover sheet, table of contents) without a number. */
+  skipFirst?: number;
+  /**
+   * Distance in points between the number and the page edges (both axes). When omitted the
+   * legacy insets are used: 50pt from the left/right edge, 30pt from the top/bottom edge.
+   */
+  margin?: number;
 }
+
+/** Format presets offered by the UI; the value is the `format` string the lib understands. */
+export const PAGE_NUMBER_FORMATS = {
+  number: '{page}',
+  pageNumber: 'Page {page}',
+  numberOfTotal: '{page} / {total}',
+  pageNumberOfTotal: 'Page {page} of {total}',
+} as const;
+export type PageNumberFormatKey = keyof typeof PAGE_NUMBER_FORMATS;
+
+export const PAGE_NUMBER_FONT_SIZE = { min: 6, max: 72, default: 12 } as const;
+export const PAGE_NUMBER_MARGIN = { min: 0, max: 200, default: 30 } as const;
+
+const LEGACY_MARGIN_X = 50;
+const LEGACY_MARGIN_Y = 30;
 
 /**
  * Add page numbers to PDF
@@ -18,80 +48,82 @@ export async function addPageNumbers(
 ): Promise<Uint8Array> {
   const {
     position = 'bottom-center',
-    format = '{page}',
+    format = PAGE_NUMBER_FORMATS.number,
     startNumber = 1,
-    fontSize = 12,
+    fontSize = PAGE_NUMBER_FONT_SIZE.default,
     pageRange,
+    skipFirst = 0,
+    margin,
   } = options;
 
-  // Load PDF
-  const arrayBuffer = await file.arrayBuffer();
-  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pdfDoc = await loadPdfLib(file);
   const totalPages = pdfDoc.getPageCount();
 
-  // Parse page range
-  let pagesToNumber: number[] = [];
-  if (!pageRange || pageRange.trim() === '' || pageRange.toLowerCase() === 'all') {
-    pagesToNumber = Array.from({ length: totalPages }, (_, i) => i);
-  } else {
-    pagesToNumber = parsePageRange(pageRange, totalPages);
+  const inRange = isAllPages(pageRange)
+    ? Array.from({ length: totalPages }, (_, i) => i)
+    : parsePageRanges(pageRange, totalPages);
+  const skip = Number.isFinite(skipFirst) ? Math.max(0, Math.floor(skipFirst)) : 0;
+  const pagesToNumber = inRange.filter((index) => index >= skip);
+  if (pagesToNumber.length === 0) {
+    throw new PdfToolError(
+      'INVALID_PAGE_RANGE',
+      `Every page is skipped (the document has ${totalPages} page${totalPages === 1 ? '' : 's'}). Lower "Skip first pages" or change the page selection.`,
+    );
   }
 
-  const font = await pdfDoc.embedFont('Helvetica');
+  const size = Number.isFinite(fontSize) && fontSize > 0 ? fontSize : PAGE_NUMBER_FONT_SIZE.default;
+  const start = Number.isFinite(startNumber) ? Math.floor(startNumber) : 1;
+  // "of {total}" is the last number printed, so "Page 2 of 10" stays right when a cover is skipped.
+  const total = start + pagesToNumber.length - 1;
+  const labels = pagesToNumber.map((_, i) =>
+    format.replace(/{page}/g, String(start + i)).replace(/{total}/g, String(total)),
+  );
 
-  // Add page numbers
-  for (let i = 0; i < pagesToNumber.length; i++) {
-    const pageIndex = pagesToNumber[i];
+  // The format may carry localised words ("Сторінка 3"), so the font is chosen per document.
+  const { font, texts, missing } = await prepareText(pdfDoc, labels, { singleLine: true });
+  if (missing.length > 0) throw new UnsupportedCharactersError(missing);
+
+  const marginX = margin !== undefined && Number.isFinite(margin) ? Math.max(0, margin) : LEGACY_MARGIN_X;
+  const marginY = margin !== undefined && Number.isFinite(margin) ? Math.max(0, margin) : LEGACY_MARGIN_Y;
+
+  pagesToNumber.forEach((pageIndex, i) => {
     const page = pdfDoc.getPage(pageIndex);
-    const { width, height } = page.getSize();
-    
-    const pageNumber = startNumber + i;
-    const total = pagesToNumber.length;
-    
-    // Format page number text
-    let pageText = format
-      .replace(/{page}/g, String(pageNumber))
-      .replace(/{total}/g, String(total));
+    // Everything is computed in the displayed frame (CropBox, /Rotate applied) so the number sits
+    // at the edge the reader sees, upright, on rotated scans and cropped pages alike.
+    const view = getPageView(page);
+    const text = texts[i];
+    const textWidth = font.widthOfTextAtSize(text, size);
 
-    // Calculate position
-    const textWidth = font.widthOfTextAtSize(pageText, fontSize);
-    let x = 0;
-    let y = 0;
-
+    let x: number;
     switch (position) {
       case 'top-left':
-        x = 50;
-        y = height - 30;
-        break;
-      case 'top-center':
-        x = (width - textWidth) / 2;
-        y = height - 30;
+      case 'bottom-left':
+        x = marginX;
         break;
       case 'top-right':
-        x = width - textWidth - 50;
-        y = height - 30;
-        break;
-      case 'bottom-left':
-        x = 50;
-        y = 30;
-        break;
-      case 'bottom-center':
-        x = (width - textWidth) / 2;
-        y = 30;
-        break;
       case 'bottom-right':
-        x = width - textWidth - 50;
-        y = 30;
+        x = view.viewWidth - marginX - textWidth;
         break;
+      default:
+        x = (view.viewWidth - textWidth) / 2;
     }
+    // Top positions: baseline `marginY` below the top edge; bottom: `marginY` above the bottom edge.
+    let baseline = position.startsWith('top') ? marginY : view.viewHeight - marginY;
 
-    page.drawText(pageText, {
-      x,
-      y,
-      size: fontSize,
+    // Never off the page, whatever the margins or page size.
+    x = Math.min(Math.max(0, x), Math.max(0, view.viewWidth - textWidth));
+    baseline = Math.min(Math.max(size * 0.75, baseline), view.viewHeight);
+
+    const place = placeTextInView(view, { x, baseline });
+    page.drawText(text, {
+      x: place.x,
+      y: place.y,
+      size,
+      font,
       color: rgb(0, 0, 0),
+      rotate: place.rotate,
     });
-  }
+  });
 
   return await pdfDoc.save();
 }

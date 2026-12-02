@@ -29,14 +29,31 @@ export function normalizeLocale(input?: string | null): AppLocale {
 	return defaultLocale;
 }
 
+/** Base code of one Accept-Language entry mapped to our locale id, or null when unsupported. */
+function supportedBase(code?: string | null): AppLocale | null {
+	if (!code) return null;
+	const base = code.toLowerCase().trim().split('-')[0];
+	const mapped = base === 'ua' ? 'uk' : base;
+	return isSupportedLocale(mapped) ? mapped : null;
+}
+
 export function detectPreferredLocale(acceptLanguageHeader?: string | null): AppLocale {
 	if (!acceptLanguageHeader) return defaultLocale;
-	// Parse simple q-weighted header: "uk-UA,uk;q=0.9,en;q=0.8"
-	const parts = acceptLanguageHeader.split(',').map((p) => p.trim());
-	for (const part of parts) {
-		const code = part.split(';')[0]?.trim();
-		const normalized = normalizeLocale(code);
-		if (isSupportedLocale(normalized)) return normalized;
+	// Parse the q-weighted header ("pl-PL,pl;q=0.9,uk;q=0.8,en;q=0.7"): sort by q, then return the
+	// first entry we support. normalizeLocale() must not be used here - it maps unsupported codes to
+	// the default, which made the loop stop at the first unsupported language.
+	const entries = acceptLanguageHeader
+		.split(',')
+		.map((part, index) => {
+			const [code, ...params] = part.trim().split(';');
+			const qParam = params.map((p) => p.trim()).find((p) => p.startsWith('q='));
+			const q = qParam ? Number(qParam.slice(2)) : 1;
+			return { code: code?.trim(), q: Number.isFinite(q) ? q : 0, index };
+		})
+		.sort((a, b) => b.q - a.q || a.index - b.index);
+	for (const entry of entries) {
+		const locale = supportedBase(entry.code);
+		if (locale) return locale;
 	}
 	return defaultLocale;
 }

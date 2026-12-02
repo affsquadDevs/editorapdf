@@ -1,5 +1,14 @@
-import { PDFDocument, rgb, PDFPage, PDFFont, degrees, StandardFonts } from 'pdf-lib';
-import { parsePageRange } from './splitPdf';
+import { rgb, type PDFDocument, type PDFFont, type PDFImage } from 'pdf-lib';
+import { loadPdfLib } from './pdfErrors';
+import { isAllPages, parsePageRanges } from './pageRange';
+import {
+  getPageView,
+  placeCenteredTextInView,
+  placeRectInView,
+  rotatedExtent,
+  type PageView,
+} from './pageGeometry';
+import { embedFontForText, sanitizeForFont, UnsupportedCharactersError } from './unicodeText';
 
 export interface WatermarkConfig {
   id: string;
@@ -8,10 +17,10 @@ export interface WatermarkConfig {
   imageFile?: File;
   imageDataUrl?: string;
   position: 'center' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'diagonal' | 'custom';
-  customX?: number; // 0-1 for custom position
-  customY?: number; // 0-1 for custom position
+  customX?: number; // 0-1 from the left of the displayed page
+  customY?: number; // 0-1 from the BOTTOM of the displayed page (what the preview's drag produces)
   opacity: number; // 0-100
-  rotation: number; // degrees
+  rotation: number; // degrees, CSS convention (positive = clockwise on screen), same as the preview
   fontSize?: number; // for text watermarks
   color?: { r: number; g: number; b: number }; // RGB 0-1
   scale?: number; // for image watermarks (0-1)
@@ -31,63 +40,172 @@ export interface WatermarkOptions {
   color?: { r: number; g: number; b: number };
 }
 
-/**
- * Calculate watermark position based on position type
- */
-function calculateWatermarkPosition(
-  position: WatermarkConfig['position'],
-  width: number,
-  height: number,
-  watermarkWidth: number,
-  watermarkHeight: number,
-  customX?: number,
-  customY?: number
-): { x: number; y: number } {
-  if (position === 'custom' && customX !== undefined && customY !== undefined) {
-    return {
-      x: customX * width,
-      y: customY * height,
-    };
-  }
+export type WatermarkErrorCode =
+  | 'WATERMARK_NONE'
+  | 'WATERMARK_NO_TEXT'
+  | 'WATERMARK_NO_IMAGE'
+  | 'WATERMARK_UNSUPPORTED_IMAGE'
+  | 'WATERMARK_NO_PAGES';
 
-  switch (position) {
-    case 'center':
-      return {
-        x: width / 2, // Center X
-        y: height / 2, // Center Y
-      };
-    case 'top-left':
-      return {
-        x: width * 0.1, // Center X of watermark at 10% from left
-        y: height * 0.9, // Center Y of watermark at 90% from bottom
-      };
-    case 'top-right':
-      return {
-        x: width * 0.9, // Center X of watermark at 90% from left
-        y: height * 0.9, // Center Y of watermark at 90% from bottom
-      };
-    case 'bottom-left':
-      return {
-        x: width * 0.1, // Center X of watermark at 10% from left
-        y: height * 0.1, // Center Y of watermark at 10% from bottom
-      };
-    case 'bottom-right':
-      return {
-        x: width * 0.9, // Center X of watermark at 90% from left
-        y: height * 0.1, // Center Y of watermark at 10% from bottom
-      };
-    case 'diagonal':
-      return {
-        x: width / 2, // Center X
-        y: height / 2, // Center Y
-      };
-    default:
-      return {
-        x: width / 2, // Center X
-        y: height / 2, // Center Y
-      };
+/**
+ * Validation failures the user can fix in the watermark editor. `index` is the 1-based number of
+ * the offending watermark as the UI lists it; the UI maps `code` to a translated sentence.
+ */
+export class WatermarkError extends Error {
+  readonly code: WatermarkErrorCode;
+  readonly index?: number;
+
+  constructor(code: WatermarkErrorCode, message: string, index?: number) {
+    super(message);
+    this.name = 'WatermarkError';
+    this.code = code;
+    this.index = index;
+    Object.setPrototypeOf(this, new.target.prototype);
   }
 }
+
+export function isWatermarkError(err: unknown): err is WatermarkError {
+  return err instanceof Error && err.name === 'WatermarkError' && typeof (err as { code?: unknown }).code === 'string';
+}
+
+export const DEFAULT_WATERMARK_COLOR = { r: 0.7, g: 0.7, b: 0.7 };
+export const DEFAULT_WATERMARK_FONT_SIZE = 48;
+export const DEFAULT_WATERMARK_IMAGE_SCALE = 0.5;
+/** Minimum distance (points) between a corner-preset watermark and the page edge. */
+export const WATERMARK_CORNER_MARGIN = 10;
+
+/** Centre of each preset as fractions of the displayed page: x from the left, y from the BOTTOM. */
+export const WATERMARK_PRESET_ANCHORS: Record<Exclude<WatermarkConfig['position'], 'custom'>, { x: number; y: number }> = {
+  center: { x: 0.5, y: 0.5 },
+  diagonal: { x: 0.5, y: 0.5 },
+  'top-left': { x: 0.1, y: 0.9 },
+  'top-right': { x: 0.9, y: 0.9 },
+  'bottom-left': { x: 0.1, y: 0.1 },
+  'bottom-right': { x: 0.9, y: 0.1 },
+};
+
+const CORNER_PRESETS: ReadonlySet<WatermarkConfig['position']> = new Set<WatermarkConfig['position']>(['top-left', 'top-right', 'bottom-left', 'bottom-right']);
+
+/** Normalised anchor of a watermark (x from the left, y from the bottom), custom positions included. */
+export function watermarkAnchor(watermark: Pick<WatermarkConfig, 'position' | 'customX' | 'customY'>): { x: number; y: number } {
+  if (watermark.position === 'custom' && watermark.customX !== undefined && watermark.customY !== undefined) {
+    return { x: watermark.customX, y: watermark.customY };
+  }
+  return WATERMARK_PRESET_ANCHORS[watermark.position as Exclude<WatermarkConfig['position'], 'custom'>] ?? WATERMARK_PRESET_ANCHORS.center;
+}
+
+/**
+ * Centre of a watermark in view points (top-left origin, y down) for a page displayed
+ * `viewWidth` x `viewHeight`. `boxWidth`/`boxHeight` are the UNROTATED size of the mark in the
+ * same units. The four corner presets are pulled inwards so the rotated bounding box stays on the
+ * page (a mark that cannot fit is centred on that axis). The preview calls this with the measured
+ * overlay size, the lib with the font/image metrics, so both agree.
+ */
+export function resolveWatermarkCentre(
+  viewWidth: number,
+  viewHeight: number,
+  watermark: Pick<WatermarkConfig, 'position' | 'customX' | 'customY' | 'rotation'>,
+  boxWidth: number,
+  boxHeight: number,
+  margin = WATERMARK_CORNER_MARGIN,
+): { x: number; y: number } {
+  const anchor = watermarkAnchor(watermark);
+  let cx = anchor.x * viewWidth;
+  let cy = (1 - anchor.y) * viewHeight;
+  if (CORNER_PRESETS.has(watermark.position) && boxWidth > 0 && boxHeight > 0) {
+    const ext = rotatedExtent(boxWidth, boxHeight, watermark.rotation ?? 0);
+    cx = clampCentre(cx, ext.width, viewWidth, margin);
+    cy = clampCentre(cy, ext.height, viewHeight, margin);
+  }
+  return { x: cx, y: cy };
+}
+
+function clampCentre(centre: number, extent: number, total: number, margin: number): number {
+  const half = extent / 2;
+  if (extent + 2 * margin > total) return total / 2;
+  return Math.min(Math.max(centre, half + margin), total - half - margin);
+}
+
+function clampOpacity(opacity: number | undefined): number {
+  const value = (opacity ?? 30) / 100;
+  if (!Number.isFinite(value)) return 0.3;
+  return Math.min(1, Math.max(0, value));
+}
+
+function channel(value: number | undefined, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : fallback;
+}
+
+function dataUrlToBytes(dataUrl: string): { bytes: Uint8Array; type: string } {
+  const comma = dataUrl.indexOf(',');
+  const header = comma >= 0 ? dataUrl.slice(0, comma) : '';
+  const base64Data = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
+  const binaryString = atob(base64Data);
+  const bytes = new Uint8Array(binaryString.length);
+  for (let i = 0; i < binaryString.length; i++) bytes[i] = binaryString.charCodeAt(i);
+  const type = header.includes('image/png') ? 'image/png' : /image\/jpe?g/.test(header) ? 'image/jpeg' : '';
+  return { bytes, type };
+}
+
+async function embedWatermarkImage(pdfDoc: PDFDocument, watermark: WatermarkConfig, index: number): Promise<PDFImage> {
+  let bytes: Uint8Array;
+  let type: string;
+  if (watermark.imageFile) {
+    bytes = new Uint8Array(await watermark.imageFile.arrayBuffer());
+    type = watermark.imageFile.type;
+  } else {
+    ({ bytes, type } = dataUrlToBytes(watermark.imageDataUrl as string));
+  }
+  if (type === 'image/png') return pdfDoc.embedPng(bytes);
+  if (type === 'image/jpeg' || type === 'image/jpg') return pdfDoc.embedJpg(bytes);
+  throw new WatermarkError('WATERMARK_UNSUPPORTED_IMAGE', 'Unsupported image format. Use PNG or JPEG.', index);
+}
+
+/**
+ * Browser-only fallback for glyphs the embedded fonts lack (CJK, emoji): the text is painted on a
+ * canvas at 4x and stamped as a PNG with the same centre/rotation maths as an image watermark.
+ */
+async function rasterizeText(
+  text: string,
+  fontSize: number,
+  color: { r: number; g: number; b: number },
+): Promise<{ bytes: Uint8Array; widthPt: number; heightPt: number } | null> {
+  if (typeof document === 'undefined') return null;
+  const SCALE = 4;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const font = `${fontSize * SCALE}px sans-serif`;
+  ctx.font = font;
+  const measured = ctx.measureText(text).width;
+  const width = Math.max(1, Math.ceil(measured));
+  const height = Math.max(1, Math.ceil(fontSize * SCALE));
+  canvas.width = width;
+  canvas.height = height;
+  ctx.font = font;
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = `rgb(${Math.round(color.r * 255)}, ${Math.round(color.g * 255)}, ${Math.round(color.b * 255)})`;
+  // Baseline of a line-height:1 box sits ~0.8em below its top for common sans-serif fonts.
+  ctx.fillText(text, 0, height * 0.8);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) return null;
+  return { bytes: new Uint8Array(await blob.arrayBuffer()), widthPt: width / SCALE, heightPt: height / SCALE };
+}
+
+interface PreparedTextWatermark {
+  kind: 'text';
+  text: string;
+  font: PDFFont;
+  fontSize: number;
+  textWidth: number;
+}
+interface PreparedImageWatermark {
+  kind: 'image';
+  image: PDFImage;
+  width: number;
+  height: number;
+}
+type PreparedWatermark = PreparedTextWatermark | PreparedImageWatermark;
 
 /**
  * Add watermark to PDF
@@ -98,191 +216,152 @@ export async function addWatermark(
 ): Promise<Uint8Array> {
   // Support both new (watermarks array) and legacy (single watermark) formats
   let watermarks: WatermarkConfig[] = [];
-  
+
   if (options.watermarks && options.watermarks.length > 0) {
-    // New format: multiple watermarks
     watermarks = options.watermarks;
   } else if (options.text || options.image) {
-    // Legacy format: single watermark
     watermarks = [{
       id: 'legacy-1',
       type: options.text ? 'text' : 'image',
       text: options.text,
       imageFile: options.image,
       position: options.position || 'diagonal',
-      opacity: (options.opacity || 0.3) * 100,
-      rotation: options.rotation || -45,
-      fontSize: options.fontSize || 48,
-      color: options.color || { r: 0.7, g: 0.7, b: 0.7 },
-      scale: 0.5,
+      opacity: (options.opacity ?? 0.3) * 100,
+      rotation: options.rotation ?? -45,
+      fontSize: options.fontSize || DEFAULT_WATERMARK_FONT_SIZE,
+      color: options.color || DEFAULT_WATERMARK_COLOR,
+      scale: DEFAULT_WATERMARK_IMAGE_SCALE,
     }];
-  } else {
-    throw new Error('Either watermarks array or text/image must be provided');
   }
 
   if (watermarks.length === 0) {
-    throw new Error('At least one watermark must be provided');
+    throw new WatermarkError('WATERMARK_NONE', 'Please add at least one watermark');
   }
 
-  // Load PDF
-  const arrayBuffer = await file.arrayBuffer();
-  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  // Validate before touching the file: a silent no-op "Done!" is worse than an error.
+  watermarks.forEach((watermark, i) => {
+    const n = i + 1;
+    if (watermark.type === 'text') {
+      if (!watermark.text || watermark.text.trim() === '') {
+        throw new WatermarkError('WATERMARK_NO_TEXT', `Watermark ${n} has no text. Enter the watermark text or remove it.`, n);
+      }
+    } else if (watermark.type === 'image') {
+      if (!watermark.imageFile && !watermark.imageDataUrl) {
+        throw new WatermarkError('WATERMARK_NO_IMAGE', `Watermark ${n} is an image watermark but no image was chosen. Pick a PNG or JPEG file or switch it to text.`, n);
+      }
+    } else {
+      throw new WatermarkError('WATERMARK_NO_TEXT', `Watermark ${n} has no text. Enter the watermark text or remove it.`, n);
+    }
+  });
+
+  const pdfDoc = await loadPdfLib(file);
   const totalPages = pdfDoc.getPageCount();
 
-  // Parse page range
-  let pagesToWatermark: number[] = [];
-  if (!options.pageRange || options.pageRange.trim() === '' || options.pageRange.toLowerCase() === 'all') {
-    pagesToWatermark = Array.from({ length: totalPages }, (_, i) => i);
-  } else {
-    pagesToWatermark = parsePageRange(options.pageRange, totalPages);
-  }
+  const pagesToWatermark = isAllPages(options.pageRange)
+    ? Array.from({ length: totalPages }, (_, i) => i)
+    : parsePageRanges(options.pageRange, totalPages);
 
-  // Embed fonts and images once
-  const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
-  const embeddedImages: Map<string, any> = new Map();
-  
-  // Get font metrics for accurate text positioning
-  // Helvetica baseline is approximately at 0.2 * fontSize from bottom
-  // To center text vertically: centerY - fontSize/2 + baselineOffset
-  const getTextBaselineY = (centerY: number, fontSize: number): number => {
-    // For Helvetica, baseline is roughly at 20% of fontSize from bottom
-    // To center: subtract half height and add baseline offset
-    const baselineOffset = fontSize * 0.2;
-    return centerY - fontSize / 2 + baselineOffset;
-  };
+  // Pages each watermark applies to (0-based); stale entries from another document are dropped.
+  const pageSets = watermarks.map((watermark, i) => {
+    if (!watermark.pages || watermark.pages.length === 0) return null;
+    const valid = watermark.pages.filter((p) => Number.isInteger(p) && p >= 1 && p <= totalPages).map((p) => p - 1);
+    if (valid.length === 0) {
+      throw new WatermarkError(
+        'WATERMARK_NO_PAGES',
+        `Watermark ${i + 1} is set to pages that do not exist in this document (it has ${totalPages} page${totalPages === 1 ? '' : 's'}). Change "Apply to pages".`,
+        i + 1,
+      );
+    }
+    return new Set(valid);
+  });
 
-  // Pre-process image watermarks
-  for (const watermark of watermarks) {
-    if (watermark.type === 'image') {
-      let imageBytes: Uint8Array;
-      let imageType: string;
-      
-      if (watermark.imageFile) {
-        // Use imageFile if available
-        const imageArrayBuffer = await watermark.imageFile.arrayBuffer();
-        imageBytes = new Uint8Array(imageArrayBuffer);
-        imageType = watermark.imageFile.type;
-      } else if (watermark.imageDataUrl) {
-        // Use imageDataUrl if imageFile is not available (e.g., loaded from localStorage)
-        const base64Data = watermark.imageDataUrl.split(',')[1] || watermark.imageDataUrl;
-        const binaryString = atob(base64Data);
-        imageBytes = new Uint8Array(binaryString.length);
-        for (let i = 0; i < binaryString.length; i++) {
-          imageBytes[i] = binaryString.charCodeAt(i);
-        }
-        // Detect image type from data URL
-        if (watermark.imageDataUrl.includes('image/png')) {
-          imageType = 'image/png';
-        } else if (watermark.imageDataUrl.includes('image/jpeg') || watermark.imageDataUrl.includes('image/jpg')) {
-          imageType = 'image/jpeg';
-        } else {
-          throw new Error('Unsupported image format. Use PNG or JPEG.');
-        }
-      } else {
-        continue; // Skip if no image data
+  // One font decision for every text watermark so a document never mixes Helvetica and DejaVu.
+  const textWatermarks = watermarks.filter((w) => w.type === 'text');
+  const { font } = textWatermarks.length > 0
+    ? await embedFontForText(pdfDoc, textWatermarks.map((w) => w.text as string))
+    : { font: null as PDFFont | null };
+
+  const prepared: PreparedWatermark[] = [];
+  for (let i = 0; i < watermarks.length; i++) {
+    const watermark = watermarks[i];
+    if (watermark.type === 'text') {
+      const fontSize = watermark.fontSize || DEFAULT_WATERMARK_FONT_SIZE;
+      const { text, missing } = sanitizeForFont(font as PDFFont, watermark.text as string, { singleLine: true });
+      if (missing.length === 0) {
+        prepared.push({ kind: 'text', text, font: font as PDFFont, fontSize, textWidth: (font as PDFFont).widthOfTextAtSize(text, fontSize) });
+        continue;
       }
-      
-      let imageEmbed: any;
-      if (imageType === 'image/png') {
-        imageEmbed = await pdfDoc.embedPng(imageBytes);
-      } else if (imageType === 'image/jpeg' || imageType === 'image/jpg') {
-        imageEmbed = await pdfDoc.embedJpg(imageBytes);
-      } else {
-        throw new Error('Unsupported image format. Use PNG or JPEG.');
-      }
-      
-      embeddedImages.set(watermark.id, imageEmbed);
+      const raster = await rasterizeText((watermark.text as string).trim(), fontSize, {
+        r: channel(watermark.color?.r, DEFAULT_WATERMARK_COLOR.r),
+        g: channel(watermark.color?.g, DEFAULT_WATERMARK_COLOR.g),
+        b: channel(watermark.color?.b, DEFAULT_WATERMARK_COLOR.b),
+      });
+      if (!raster) throw new UnsupportedCharactersError(missing);
+      prepared.push({ kind: 'image', image: await pdfDoc.embedPng(raster.bytes), width: raster.widthPt, height: raster.heightPt });
+    } else {
+      const image = await embedWatermarkImage(pdfDoc, watermark, i + 1);
+      const dims = image.scale(watermark.scale || DEFAULT_WATERMARK_IMAGE_SCALE);
+      prepared.push({ kind: 'image', image, width: dims.width, height: dims.height });
     }
   }
 
-  // Apply all watermarks to each page
+  let drawn = 0;
   for (const pageIndex of pagesToWatermark) {
     const page = pdfDoc.getPage(pageIndex);
-    const { width, height } = page.getSize();
-    const pageNumber = pageIndex + 1; // Convert to 1-based
+    const view: PageView = getPageView(page);
 
-    for (const watermark of watermarks) {
-      // Check if this watermark should be applied to this page
-      if (watermark.pages && watermark.pages.length > 0) {
-        // If watermark has specific pages, only apply if this page is in the list
-        if (!watermark.pages.includes(pageNumber)) {
-          continue;
-        }
-      }
-      // Otherwise, apply to all pages (default behavior)
-      if (watermark.type === 'text' && watermark.text) {
-        // Text watermark
-        const fontSize = watermark.fontSize || 48;
-        const textWidth = font.widthOfTextAtSize(watermark.text, fontSize);
-        const textHeight = fontSize;
-        
-        const pos = calculateWatermarkPosition(
-          watermark.position,
-          width,
-          height,
-          textWidth,
-          textHeight,
-          watermark.customX,
-          watermark.customY
-        );
+    for (let i = 0; i < watermarks.length; i++) {
+      const pages = pageSets[i];
+      if (pages && !pages.has(pageIndex)) continue;
+      const watermark = watermarks[i];
+      const item = prepared[i];
+      const opacity = clampOpacity(watermark.opacity);
+      const rotation = Number.isFinite(watermark.rotation) ? watermark.rotation : 0;
 
-        // In preview: pos is center (0-1), we use translate(-50%, -50%)
-        // calculateWatermarkPosition returns center in PDF coordinates
-        // pdf-lib drawText uses baseline (bottom of text) as Y coordinate
-        // For horizontal centering: X = centerX - textWidth/2
-        const textX = pos.x - textWidth / 2;
-        // For vertical centering: pdf-lib baseline is at bottom of text
-        // To center: Y = centerY - fontSize/2 + (fontSize * 0.2) where 0.2 is approximate baseline ratio
-        // Simplified: Y = centerY - fontSize * 0.3
-        const textY = pos.y - fontSize * 0.3;
-        
-        page.drawText(watermark.text, {
-          x: textX,
-          y: textY,
-          size: fontSize,
+      if (item.kind === 'text') {
+        const centre = resolveWatermarkCentre(view.viewWidth, view.viewHeight, { ...watermark, rotation }, item.textWidth, item.fontSize);
+        const place = placeCenteredTextInView(view, {
+          cx: centre.x,
+          cy: centre.y,
+          textWidth: item.textWidth,
+          size: item.fontSize,
+          rotateDeg: rotation,
+        });
+        page.drawText(item.text, {
+          x: place.x,
+          y: place.y,
+          size: item.fontSize,
+          font: item.font,
           color: rgb(
-            watermark.color?.r || 0.7,
-            watermark.color?.g || 0.7,
-            watermark.color?.b || 0.7
+            channel(watermark.color?.r, DEFAULT_WATERMARK_COLOR.r),
+            channel(watermark.color?.g, DEFAULT_WATERMARK_COLOR.g),
+            channel(watermark.color?.b, DEFAULT_WATERMARK_COLOR.b),
           ),
-          opacity: watermark.opacity / 100,
-          rotate: degrees(watermark.rotation),
+          opacity,
+          rotate: place.rotate,
         });
-      } else if (watermark.type === 'image') {
-        // Image watermark
-        const imageEmbed = embeddedImages.get(watermark.id);
-        if (!imageEmbed) continue;
-
-        const scale = watermark.scale || 0.5;
-        const imageDims = imageEmbed.scale(scale);
-        
-        const pos = calculateWatermarkPosition(
-          watermark.position,
-          width,
-          height,
-          imageDims.width,
-          imageDims.height,
-          watermark.customX,
-          watermark.customY
+      } else {
+        const centre = resolveWatermarkCentre(view.viewWidth, view.viewHeight, { ...watermark, rotation }, item.width, item.height);
+        const place = placeRectInView(
+          view,
+          { x: centre.x - item.width / 2, y: centre.y - item.height / 2, width: item.width, height: item.height },
+          rotation,
         );
-
-        // In preview, pos is the center position (0-1), and we use translate(-50%, -50%)
-        // In PDF, calculateWatermarkPosition returns center position in PDF coordinates
-        // pdf-lib drawImage uses bottom-left origin, so we need to adjust for centering
-        // Subtract half width/height to get bottom-left corner from center
-        const imageX = pos.x - imageDims.width / 2;
-        const imageY = pos.y - imageDims.height / 2;
-        
-        page.drawImage(imageEmbed, {
-          x: imageX,
-          y: imageY,
-          width: imageDims.width,
-          height: imageDims.height,
-          opacity: watermark.opacity / 100,
-          rotate: degrees(watermark.rotation),
+        page.drawImage(item.image, {
+          x: place.x,
+          y: place.y,
+          width: place.width,
+          height: place.height,
+          opacity,
+          rotate: place.rotate,
         });
       }
+      drawn++;
     }
+  }
+
+  if (drawn === 0) {
+    throw new WatermarkError('WATERMARK_NO_PAGES', 'No watermark was applied - check the selected pages.');
   }
 
   return await pdfDoc.save();

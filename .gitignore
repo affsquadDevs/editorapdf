@@ -31,3 +31,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# runtime assets copied from node_modules by scripts/copy-static-assets.js
+/public/pdfjs/
+/public/fonts/
+
+# local tooling
+/.claude/
+/tests/.tmp/
+/.next-prod/

@@ -1,7 +1,8 @@
 /**
  * Lightweight tool metadata for server-side use (generateMetadata).
  * No React icons — safe to import in Server Components.
- * Keep titles/descriptions in sync with ToolsPanel.tsx.
+ * Keep titles/descriptions in sync with ToolsPanel.tsx. This record is the source of truth for
+ * generateStaticParams (dynamicParams=false) and the sitemap: a tool missing here is a hard 404.
  */
 
 export interface ToolMeta {
@@ -37,6 +38,11 @@ export const toolsMeta: Record<string, ToolMeta> = {
   'pdf-to-csv':        { id: 'pdf-to-csv',        title: 'PDF to CSV',             description: 'Extract tabular data from PDF to CSV files' },
   'pdf-to-html':       { id: 'pdf-to-html',       title: 'PDF to HTML',            description: 'Convert PDF document to a web page' },
   'pdf-to-markdown':   { id: 'pdf-to-markdown',   title: 'PDF to Markdown',        description: 'Convert PDF content to Markdown format' },
+  'pdf-to-pptx':       { id: 'pdf-to-pptx',       title: 'PDF to PowerPoint',      description: 'Convert PDF pages to PPTX presentation' },
+  'html-to-pdf':       { id: 'html-to-pdf',       title: 'HTML to PDF',            description: 'Convert any webpage or HTML file to PDF' },
+  'word-to-pdf':       { id: 'word-to-pdf',       title: 'Word to PDF',            description: 'Convert DOCX / DOC documents to PDF' },
+  'excel-to-pdf':      { id: 'excel-to-pdf',      title: 'Excel to PDF',           description: 'Convert XLSX spreadsheets to PDF' },
+  'ocr':               { id: 'ocr',               title: 'OCR PDF',                description: 'Recognize text in scanned PDFs and make them searchable' },
   // Edit & Enhance
   'compress':          { id: 'compress',          title: 'Compress PDF',           description: 'Reduce file size while maintaining quality' },
   'add-watermark':     { id: 'add-watermark',     title: 'Add Watermark',          description: 'Overlay text or image watermark on pages' },
@@ -47,6 +53,7 @@ export const toolsMeta: Record<string, ToolMeta> = {
   'invert-colors':     { id: 'invert-colors',     title: 'Invert Colors',          description: 'Invert PDF colors for dark mode reading' },
   'flatten':           { id: 'flatten',           title: 'Flatten PDF',            description: 'Flatten form fields and annotations into content' },
   'remove-annotations':{ id: 'remove-annotations',title: 'Remove Annotations',     description: 'Strip all comments, highlights, and notes' },
+  'metadata':          { id: 'metadata',          title: 'Edit Metadata',          description: 'View and edit title, author, subject, and keywords' },
   // Content & Media
   'extract-images':    { id: 'extract-images',    title: 'Extract Images',         description: 'Pull out all embedded images from a PDF' },
   'remove-images':     { id: 'remove-images',     title: 'Remove Images',          description: 'Strip all images from PDF, keep text only' },

@@ -1,8 +1,10 @@
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
-import { getPdfjs } from './pdfjsLoader';
+import { openPdfjsDocument, type OpenPdfjsOptions } from './pdfjsLoader';
 
 // pdfjs-dist is loaded lazily (see ./pdfjsLoader) so it stays out of the tool-page
-// first-load bundle. The worker is configured inside the loader on first use.
+// first-load bundle. The worker, CMaps and standard fonts are self-hosted under /pdfjs/
+// and configured inside the loader; every document is opened through openPdfjsDocument()
+// so password-protected / corrupt files surface as user-facing PdfToolErrors.
 
 export interface PageInfo {
   index: number;
@@ -11,13 +13,19 @@ export interface PageInfo {
 }
 
 /**
- * Load a PDF document from a file
+ * Load a PDF document (File/Blob or raw bytes) with pdf.js.
+ * Throws PdfToolError (PDF_ENCRYPTED, PDF_CORRUPT, NOT_A_PDF, PDF_EMPTY, PDF_ENGINE_UNAVAILABLE).
  */
-export async function loadPdfDocument(file: File): Promise<PDFDocumentProxy> {
-  const pdfjsLib = await getPdfjs();
+export async function loadPdfDocument(
+  file: File | Blob | ArrayBuffer | Uint8Array,
+  extra: OpenPdfjsOptions = {}
+): Promise<PDFDocumentProxy> {
+  if (file instanceof ArrayBuffer || file instanceof Uint8Array) {
+    return openPdfjsDocument(file, extra);
+  }
+  // A fresh buffer nobody else holds: let pdf.js transfer it instead of copying.
   const arrayBuffer = await file.arrayBuffer();
-  const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-  return loadingTask.promise;
+  return openPdfjsDocument(arrayBuffer, { transferData: true, ...extra });
 }
 
 /**

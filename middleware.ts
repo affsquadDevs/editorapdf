@@ -61,7 +61,9 @@ export function middleware(req: NextRequest) {
 
 		if (shouldRedirect) {
 			const redirectPath = pathname === '/' ? `/${detected}` : `/${detected}${pathname}`;
-			const redirectUrl = new URL(redirectPath, req.url);
+			// clone() keeps the query string (campaign / deep-link parameters); new URL(path, base) would drop it.
+			const redirectUrl = req.nextUrl.clone();
+			redirectUrl.pathname = redirectPath;
 			// 308 (permanent) for crawlers — their target is deterministically the default
 			// locale, so link equity consolidates on the /<defaultLocale>/… URLs. For humans
 			// the target depends on Accept-Language/cookie, so keep 307 (temporary) to avoid

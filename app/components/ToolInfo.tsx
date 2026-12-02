@@ -175,6 +175,30 @@ const toolInfo: Record<string, {
     description: "Add Hyperlinks tool lets you add or edit clickable links in your PDF so readers can jump straight to web pages or other destinations. Perfect for linking a report's citations to their sources, turning email addresses and URLs in a brochure into clickable elements, or directing readers from a document to related online resources. You can place links over specific text or regions, set the target URL, and adjust or remove existing links to keep every reference current and working. The links remain fully interactive in any standard PDF viewer. All processing happens locally in your browser, ensuring complete privacy and security. No files are uploaded to any server, so your sensitive documents remain confidential. The resulting PDF maintains high quality and can be downloaded immediately after processing. Perfect for marketers building interactive brochures, researchers citing online sources, and professionals creating reference-rich documents.",
     relatedTools: ['add-bookmarks', 'add-qr-code', 'add-watermark'],
   },
+  'pdf-to-pptx': {
+    description: 'PDF to PowerPoint converts every page of your PDF into a slide of a PPTX presentation. Each page is rendered at high resolution and placed on a slide whose size follows the page proportions, so reports, handouts and portfolios keep their exact look when they are shown in PowerPoint, Keynote or Google Slides. You can convert the whole document or only a page range. Everything runs locally in your browser: the PDF is never uploaded, there is no signup, and the download starts as soon as the deck is ready.',
+    relatedTools: ['pdf-to-images', 'pdf-to-word', 'images-to-pdf'],
+  },
+  'html-to-pdf': {
+    description: 'HTML to PDF turns an HTML file saved on your device into a PDF document that can be shared, archived or printed without a browser. Headings, paragraphs, lists and tables are laid out on standard pages with readable margins. Because the tool works offline in your browser it cannot fetch other websites: save the page as an HTML file first, then upload it. The file never leaves your device, and the converter is free to use with no account and no watermark.',
+    relatedTools: ['pdf-to-html', 'word-to-pdf', 'compress'],
+  },
+  'word-to-pdf': {
+    description: 'Word to PDF converts DOCX documents into PDF files that look the same on every device. Paragraphs, headings, bold and italic text, lists and tables are preserved, which makes it ideal for sending contracts, CVs, essays or reports that must not be edited by the recipient. The conversion happens entirely in your browser, so confidential documents stay on your device and nothing is uploaded. The tool is free, needs no signup and adds no watermark to the result.',
+    relatedTools: ['pdf-to-word', 'excel-to-pdf', 'compress'],
+  },
+  'excel-to-pdf': {
+    description: 'Excel to PDF converts XLSX workbooks into PDF documents so spreadsheets can be shared or printed without Excel. Every sheet is laid out as a table and starts on its own page with the sheet name as a heading; wide tables are split across pages so no column is lost. The workbook is processed locally in your browser, which keeps financial data, price lists and personal records private. Free to use, no account required, and the download is ready in seconds.',
+    relatedTools: ['pdf-to-excel', 'word-to-pdf', 'pdf-to-csv'],
+  },
+  'ocr': {
+    description: 'OCR PDF recognizes the printed text in scanned PDFs and adds an invisible text layer on top of each page image. The document keeps its exact appearance but becomes searchable, selectable and copyable in any PDF reader. Choose the recognition language that matches the document for the best accuracy. Recognition runs in your browser on your own device, so scanned contracts, invoices and records are never uploaded to a server. The tool is free and needs no signup.',
+    relatedTools: ['pdf-to-text', 'pdf-to-word', 'compress'],
+  },
+  'metadata': {
+    description: 'Edit Metadata lets you view and change the document properties stored in a PDF: title, author, subject, keywords, creator and producer. The current values are shown after upload so you can correct a wrong author, add keywords for better searchability or clear personal details before sharing a file. Only the document information is rewritten; pages, text and images stay untouched. The file is processed locally in your browser and never uploaded. Free to use, no account required.',
+    relatedTools: ['remove-hidden-data', 'add-bookmarks', 'compress'],
+  },
   'add-attachments': {
     description: "Embed Attachments tool allows you to embed files such as images, documents, and data directly inside a PDF, so everything travels together as one package. Perfect for bundling a spreadsheet with a financial report, attaching supporting evidence to a legal filing, or including raw data files alongside a research paper. You can embed multiple files of different types into a single PDF, where they remain accessible to recipients through any standard PDF reader's attachments panel without altering the visible pages. This keeps related materials organized and ensures nothing gets separated in transit. All processing happens locally in your browser, ensuring complete privacy and security. No files are uploaded to any server, so your sensitive documents remain confidential. The resulting PDF maintains high quality and can be downloaded immediately after processing. Perfect for legal professionals assembling case files, researchers sharing datasets, and analysts delivering reports with source data.",
     relatedTools: ['merge', 'add-bookmarks', 'remove-hidden-data'],

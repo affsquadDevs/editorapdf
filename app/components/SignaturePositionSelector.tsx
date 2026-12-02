@@ -4,6 +4,43 @@ import { useEffect, useRef, useState } from 'react';
 import { loadPdfDocument, renderPageToDataUrl } from '../lib/pdf/pdfRender';
 import { X } from 'lucide-react';
 import { useAppTranslations } from '../i18n/TranslationProvider';
+import {
+  TYPED_SIGNATURE_BOX_HEIGHT,
+  TYPED_SIGNATURE_BOX_PADDING,
+  TYPED_SIGNATURE_BOX_WIDTH,
+} from '../lib/pdf/signPdf';
+
+const TYPED_PREVIEW_SCALE = 4;
+
+/**
+ * Preview bitmap of a typed signature for the position selector. The canvas represents a box
+ * TYPED_SIGNATURE_BOX_HEIGHT points tall (widened for long names instead of clipping them) with
+ * the name drawn at `fontSize` and centred the way signPdf centres it, so the box the user sees
+ * and resizes maps 1:1 onto the output: signPdf draws at fontSize * boxHeight / 80.
+ */
+export function typedSignaturePreviewDataUrl(text: string, fontSize: number): string {
+  const name = text.trim();
+  if (!name) return '';
+  const canvas = document.createElement('canvas');
+  const measure = canvas.getContext('2d');
+  if (!measure) return '';
+  const font = `${fontSize * TYPED_PREVIEW_SCALE}px Helvetica, Arial, sans-serif`;
+  measure.font = font;
+  const textWidthPt = measure.measureText(name).width / TYPED_PREVIEW_SCALE;
+  const widthPt = Math.max(TYPED_SIGNATURE_BOX_WIDTH, textWidthPt + TYPED_SIGNATURE_BOX_PADDING);
+  canvas.width = Math.ceil(widthPt * TYPED_PREVIEW_SCALE);
+  canvas.height = Math.ceil(TYPED_SIGNATURE_BOX_HEIGHT * TYPED_PREVIEW_SCALE);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#000000';
+  ctx.font = font;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  // visual middle of Latin text sits ~0.35em above the baseline (same convention as the PDF output)
+  ctx.fillText(name, canvas.width / 2, canvas.height / 2 + 0.35 * fontSize * TYPED_PREVIEW_SCALE);
+  return canvas.toDataURL('image/png');
+}
 
 interface SignaturePositionSelectorProps {
   isOpen: boolean;
@@ -261,8 +298,14 @@ export default function SignaturePositionSelector({
         const display = getDisplayArea(imageRef.current, rect);
         const renderedToDisplayX = display.width / imageRef.current.naturalWidth;
         const renderedToDisplayY = display.height / imageRef.current.naturalHeight;
-        const defaultWidthPts = 200;
-        const defaultHeightPts = 80;
+        // A typed name starts at its natural size (the preview bitmap is 80pt tall, widened for
+        // long names), so the default box shows the name exactly as the Font Size field says.
+        const typedAspect =
+          signatureType === 'type' && signatureNatural && signatureNatural.height > 0
+            ? signatureNatural.width / signatureNatural.height
+            : null;
+        const defaultHeightPts = TYPED_SIGNATURE_BOX_HEIGHT;
+        const defaultWidthPts = typedAspect ? defaultHeightPts * typedAspect : TYPED_SIGNATURE_BOX_WIDTH;
         const displayedWidth = defaultWidthPts * renderScale * renderedToDisplayX;
         const displayedHeight = defaultHeightPts * renderScale * renderedToDisplayY;
         setBoxSizePx({

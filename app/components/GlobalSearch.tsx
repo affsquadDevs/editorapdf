@@ -35,7 +35,8 @@ export default function GlobalSearch() {
   const listRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const pathname = usePathname();
-  const { locale } = useAppTranslations();
+  const { locale, t } = useAppTranslations();
+  const tr = useCallback((key: string, fallback: string) => (t(key) === key ? fallback : t(key)), [t]);
 
   const segs = pathname?.split('/').filter(Boolean) ?? [];
   const firstSeg = segs[0] as AppLocale | undefined;
@@ -81,12 +82,29 @@ export default function GlobalSearch() {
 
   const q = query.trim().toLowerCase();
 
+  // Tools are matched and shown with the localized title/description the rest of the UI uses,
+  // while the English literal stays searchable too.
+  const localizedTools = useMemo(
+    () => allTools.map(tool => ({
+      ...tool,
+      title: tr(`tools.items.${tool.id}.title`, tool.title),
+      description: tr(`tools.items.${tool.id}.desc`, tool.description),
+      englishTitle: tool.title,
+      englishDescription: tool.description,
+    })),
+    [tr],
+  );
+
   const matchedTools = useMemo(() => {
     if (!q) return [];
-    return allTools.filter(
-      t => t.title.toLowerCase().includes(q) || t.description.toLowerCase().includes(q)
+    return localizedTools.filter(
+      t =>
+        t.title.toLowerCase().includes(q) ||
+        t.description.toLowerCase().includes(q) ||
+        t.englishTitle.toLowerCase().includes(q) ||
+        t.englishDescription.toLowerCase().includes(q)
     ).slice(0, MAX_RESULTS_PER_SECTION);
-  }, [q]);
+  }, [q, localizedTools]);
 
   const matchedPosts = useMemo(() => {
     if (!q) return [];
@@ -108,9 +126,10 @@ export default function GlobalSearch() {
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setCursor(prev => Math.max(prev - 1, -1));
-    } else if (e.key === 'Enter' && cursor >= 0 && flatResults[cursor]) {
+    } else if (e.key === 'Enter' && flatResults.length > 0) {
+      // No explicit selection yet -> the top hit (the footer advertises "↵ open").
       e.preventDefault();
-      router.push(flatResults[cursor].href);
+      router.push(flatResults[cursor >= 0 ? cursor : 0].href);
       closeModal();
     }
   };
@@ -178,7 +197,7 @@ export default function GlobalSearch() {
                 value={query}
                 onChange={e => { setQuery(e.target.value); setCursor(-1); }}
                 onKeyDown={handleKeyDown}
-                placeholder="Search tools and articles…"
+                placeholder={tr('search.placeholder', 'Search tools and articles…')}
                 className="flex-1 bg-transparent text-white placeholder-surface-500 text-sm outline-none"
                 autoComplete="off"
                 spellCheck={false}
@@ -208,20 +227,24 @@ export default function GlobalSearch() {
               {!q && (
                 <div className="px-4 py-8 text-center">
                   <Search size={32} strokeWidth={1.5} className="text-surface-600 mx-auto mb-3" />
-                  <p className="text-surface-400 text-sm">Type to search across 45 tools and 33 articles</p>
-                  <p className="text-surface-600 text-xs mt-1">Try "compress", "signature", "privacy", "word"…</p>
+                  <p className="text-surface-400 text-sm">
+                    {tr('search.hint', 'Type to search across {tools} tools and {articles} articles')
+                      .replace('{tools}', String(allTools.length))
+                      .replace('{articles}', String(BLOG_POSTS.length))}
+                  </p>
+                  <p className="text-surface-600 text-xs mt-1">{tr('search.examples', 'Try "compress", "signature", "privacy", "word"…')}</p>
                 </div>
               )}
 
               {isEmpty && (
                 <div className="px-4 py-8 text-center">
-                  <p className="text-surface-400 text-sm">No results for <span className="text-white">"{query}"</span></p>
+                  <p className="text-surface-400 text-sm">{tr('search.noResults', 'No results for')} <span className="text-white">"{query}"</span></p>
                   <Link
                     href={withLocale('/tools')}
                     onClick={closeModal}
                     className="inline-flex items-center gap-1.5 text-primary-400 hover:text-primary-300 text-xs mt-3 transition-colors"
                   >
-                    Browse all tools
+                    {tr('search.browseAll', 'Browse all tools')}
                     <ArrowRight size={12} strokeWidth={2} />
                   </Link>
                 </div>
@@ -231,11 +254,11 @@ export default function GlobalSearch() {
                 <section className="py-2">
                   <div className="px-4 py-1.5 flex items-center gap-2">
                     <Wrench size={12} strokeWidth={2} className="text-surface-500" />
-                    <span className="text-[11px] font-semibold text-surface-500 uppercase tracking-wider">PDF Tools</span>
+                    <span className="text-[11px] font-semibold text-surface-500 uppercase tracking-wider">{tr('search.sectionTools', 'PDF Tools')}</span>
                   </div>
                   {matchedTools.map((tool, i) => {
                     const globalIdx = i;
-                    const isActive = cursor === globalIdx;
+                    const isActive = cursor === globalIdx || (cursor < 0 && globalIdx === 0);
                     return (
                       <Link
                         key={tool.id}
@@ -263,11 +286,11 @@ export default function GlobalSearch() {
                 <section className={`py-2 ${matchedTools.length > 0 ? 'border-t border-surface-800/60' : ''}`}>
                   <div className="px-4 py-1.5 flex items-center gap-2">
                     <FileText size={12} strokeWidth={2} className="text-surface-500" />
-                    <span className="text-[11px] font-semibold text-surface-500 uppercase tracking-wider">Blog Articles</span>
+                    <span className="text-[11px] font-semibold text-surface-500 uppercase tracking-wider">{tr('search.sectionPosts', 'Blog Articles')}</span>
                   </div>
                   {matchedPosts.map((post, i) => {
                     const globalIdx = matchedTools.length + i;
-                    const isActive = cursor === globalIdx;
+                    const isActive = cursor === globalIdx || (cursor < 0 && globalIdx === 0);
                     return (
                       <Link
                         key={post.slug}

@@ -1,13 +1,45 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { useAppTranslations } from '../i18n/TranslationProvider';
+import { parsePageRanges } from '../lib/pdf/pageRange';
 
 interface PageSelectorProps {
   totalPages: number | null;
   value: string;
   onChange: (value: string) => void;
+}
+
+/** "1-3, 5, 8-10": consecutive pages collapse into ranges, ascending. */
+function serializePages(pages: Set<number>): string {
+  const sorted = Array.from(pages).sort((a, b) => a - b);
+  const ranges: string[] = [];
+  let start: number | null = null;
+  let end: number | null = null;
+  const flush = () => {
+    if (start === null || end === null) return;
+    ranges.push(start === end ? `${start}` : `${start}-${end}`);
+  };
+  for (const page of sorted) {
+    if (start === null || end === null) {
+      start = page;
+      end = page;
+    } else if (page === end + 1) {
+      end = page;
+    } else {
+      flush();
+      start = page;
+      end = page;
+    }
+  }
+  flush();
+  return ranges.join(', ');
+}
+
+function sameSet(a: Set<number>, b: Set<number>): boolean {
+  if (a.size !== b.size) return false;
+  return Array.from(a).every(v => b.has(v));
 }
 
 export default function PageSelector({
@@ -18,120 +50,52 @@ export default function PageSelector({
   const { t } = useAppTranslations();
   const tr = (key: string, fallback: string) => (t(key) === key ? fallback : t(key));
   const [selectedPages, setSelectedPages] = useState<Set<number>>(new Set());
+  // The parent passes a fresh onChange on every render; keeping it in a ref lets the sync effect
+  // depend on value/totalPages only, so it cannot re-fire with a stale local selection.
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
-  // Parse value string into selected pages
+  // Mirror the parent's value (reset, new document) into the local selection. Never emits for a
+  // string that round-trips, so there is no value <-> selection ping-pong.
   useEffect(() => {
     if (!totalPages || !value.trim()) {
-      setSelectedPages(new Set());
+      setSelectedPages(prev => (prev.size === 0 ? prev : new Set()));
       return;
     }
-
+    let next: Set<number>;
     try {
-      const parts = value.split(',').map(p => p.trim()).filter(p => p.length > 0);
-      const pages = new Set<number>();
-
-      for (const part of parts) {
-        if (part.includes('-')) {
-          // Range like "1-3"
-          const [start, end] = part.split('-').map(s => parseInt(s.trim(), 10));
-          if (!isNaN(start) && !isNaN(end)) {
-            const startPage = Math.max(1, Math.min(start, totalPages));
-            const endPage = Math.max(1, Math.min(end, totalPages));
-            for (let i = Math.min(startPage, endPage); i <= Math.max(startPage, endPage); i++) {
-              pages.add(i);
-            }
-          }
-        } else {
-          // Single page number
-          const pageNum = parseInt(part, 10);
-          if (!isNaN(pageNum)) {
-            const page = Math.max(1, Math.min(pageNum, totalPages));
-            pages.add(page);
-          }
-        }
-      }
-
-      setSelectedPages(pages);
-    } catch (err) {
-      // Ignore parsing errors
+      next = new Set(parsePageRanges(value, totalPages, { openRanges: false, endPastLast: 'error' }).map(i => i + 1));
+    } catch {
+      // A selection that does not fit this document (e.g. left over from another file) is dropped.
+      setSelectedPages(new Set());
+      onChangeRef.current('');
+      return;
     }
+    setSelectedPages(prev => (sameSet(prev, next) ? prev : next));
   }, [value, totalPages]);
 
-  // Convert selected pages to string and notify parent
-  useEffect(() => {
-    if (selectedPages.size === 0) {
-      onChange('');
-      return;
-    }
-
-    // Group consecutive pages into ranges
-    const sortedPages = Array.from(selectedPages).sort((a, b) => a - b);
-    const ranges: string[] = [];
-    let rangeStart: number | null = null;
-    let rangeEnd: number | null = null;
-
-    for (let i = 0; i < sortedPages.length; i++) {
-      const page = sortedPages[i];
-      
-      if (rangeStart === null) {
-        rangeStart = page;
-        rangeEnd = page;
-      } else if (page === rangeEnd! + 1) {
-        // Continue range
-        rangeEnd = page;
-      } else {
-        // End current range and start new one
-        if (rangeStart === rangeEnd) {
-          ranges.push(`${rangeStart}`);
-        } else {
-          ranges.push(`${rangeStart}-${rangeEnd}`);
-        }
-        rangeStart = page;
-        rangeEnd = page;
-      }
-    }
-
-    // Add last range
-    if (rangeStart !== null) {
-      if (rangeStart === rangeEnd) {
-        ranges.push(`${rangeStart}`);
-      } else {
-        ranges.push(`${rangeStart}-${rangeEnd}`);
-      }
-    }
-
-    onChange(ranges.join(', '));
-  }, [selectedPages, onChange]);
-
-  const togglePage = (page: number) => {
-    setSelectedPages(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(page)) {
-        newSet.delete(page);
-      } else {
-        newSet.add(page);
-      }
-      return newSet;
-    });
+  const commit = (next: Set<number>) => {
+    setSelectedPages(next);
+    onChangeRef.current(serializePages(next));
   };
 
-  const selectRange = (start: number, end: number) => {
-    setSelectedPages(prev => {
-      const newSet = new Set(prev);
-      for (let i = start; i <= end; i++) {
-        newSet.add(i);
-      }
-      return newSet;
-    });
+  const togglePage = (page: number) => {
+    const next = new Set(selectedPages);
+    if (next.has(page)) {
+      next.delete(page);
+    } else {
+      next.add(page);
+    }
+    commit(next);
   };
 
   const clearAll = () => {
-    setSelectedPages(new Set());
+    commit(new Set());
   };
 
   const selectAll = () => {
     if (!totalPages) return;
-    selectRange(1, totalPages);
+    commit(new Set(Array.from({ length: totalPages }, (_, i) => i + 1)));
   };
 
   if (!totalPages) {
@@ -188,6 +152,7 @@ export default function PageSelector({
               key={page}
               type="button"
               onClick={() => togglePage(page)}
+              aria-pressed={isSelected}
               className={`
                 relative px-3 py-2 rounded-lg text-sm font-medium transition-all
                 ${isSelected

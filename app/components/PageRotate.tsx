@@ -41,7 +41,9 @@ export default function PageRotate({
   const [selectedPage, setSelectedPage] = useState<number | null>(null);
   const [isOpen, setIsOpen] = useState<{ [pageNumber: number]: boolean }>({});
 
-  // Initialize pages
+  // Initialize pages. The file is a dependency on purpose: the upload zone stays visible, so a
+  // user can drop another PDF with the same page count and the previous rotations and the cached
+  // previews (keyed by page number only) must not carry over to the new document.
   useEffect(() => {
     const initialPages: PageRotation[] = Array.from({ length: totalPages }, (_, i) => ({
       pageNumber: i + 1,
@@ -49,7 +51,12 @@ export default function PageRotate({
       selected: false,
     }));
     setPages(initialPages);
-  }, [totalPages]);
+    setRotatedThumbs({});
+    setFullSizeImages({});
+    setIsLoadingFullSize({});
+    setSelectedPage(null);
+    setIsOpen({});
+  }, [totalPages, pdfFile]);
 
   // Generate thumbnails (always without rotation, we'll apply rotation via CSS)
   useEffect(() => {
@@ -58,6 +65,8 @@ export default function PageRotate({
       return;
     }
 
+    // A render for the previous file may still be in flight when the file is replaced.
+    let cancelled = false;
     const generateThumbnails = async () => {
       setIsLoadingThumbnails(true);
       try {
@@ -72,8 +81,9 @@ export default function PageRotate({
             return { pageNumber, dataUrl: '' };
           }
         });
-        
+
         const results = await Promise.all(thumbnailPromises);
+        if (cancelled) return;
         const thumbnailsMap: { [pageNumber: number]: string } = {};
         results.forEach(({ pageNumber, dataUrl }) => {
           thumbnailsMap[pageNumber] = dataUrl;
@@ -82,16 +92,20 @@ export default function PageRotate({
       } catch (err) {
         console.error('Error generating thumbnails:', err);
       } finally {
-        setIsLoadingThumbnails(false);
+        if (!cancelled) setIsLoadingThumbnails(false);
       }
     };
 
     generateThumbnails();
+    return () => {
+      cancelled = true;
+    };
   }, [pdfFile, totalPages]);
 
   // Generate rotated thumbnails on-demand whenever a page's rotation changes
   useEffect(() => {
     if (!pdfFile || totalPages === 0) return;
+    let cancelled = false;
     const load = async () => {
       try {
         const pdfDoc = await loadPdfDocument(pdfFile);
@@ -102,7 +116,7 @@ export default function PageRotate({
             if (!rotatedThumbs[key]) {
               tasks.push(
                 renderPageToDataUrl(pdfDoc, p.pageNumber, 120, p.rotation).then((dataUrl) => {
-                  setRotatedThumbs((prev) => ({ ...prev, [key]: dataUrl }));
+                  if (!cancelled) setRotatedThumbs((prev) => ({ ...prev, [key]: dataUrl }));
                 }).catch((err) => {
                   console.error(`Error generating rotated thumbnail for page ${p.pageNumber}:`, err);
                 })
@@ -119,6 +133,9 @@ export default function PageRotate({
       }
     };
     load();
+    return () => {
+      cancelled = true;
+    };
   }, [pdfFile, totalPages, pages, rotatedThumbs]);
 
   // Notify parent of rotation changes
@@ -144,20 +161,24 @@ export default function PageRotate({
     // If already loaded, don't reload
     if (fullSizeImages[key]) return;
 
+    let cancelled = false;
     const loadFullSize = async () => {
       setIsLoadingFullSize(prev => ({ ...prev, [key]: true }));
       try {
         const pdfDoc = await loadPdfDocument(pdfFile);
         const dataUrl = await renderPageToDataUrl(pdfDoc, selectedPage, 800, page.rotation);
-        setFullSizeImages(prev => ({ ...prev, [key]: dataUrl }));
+        if (!cancelled) setFullSizeImages(prev => ({ ...prev, [key]: dataUrl }));
       } catch (err) {
         console.error(`Error loading full-size image for page ${selectedPage}:`, err);
       } finally {
-        setIsLoadingFullSize(prev => ({ ...prev, [key]: false }));
+        if (!cancelled) setIsLoadingFullSize(prev => ({ ...prev, [key]: false }));
       }
     };
 
     loadFullSize();
+    return () => {
+      cancelled = true;
+    };
   }, [pdfFile, selectedPage, pages, fullSizeImages]);
 
   // Close modal on ESC key
@@ -392,10 +413,9 @@ export default function PageRotate({
                           <button
                             key={value}
                             type="button"
-                            onClick={() => {
-                              setPageRotation(page.pageNumber, value);
-                              toggleDropdown(page.pageNumber);
-                            }}
+                            // setPageRotation already closes every menu; toggling again here
+                            // re-opened it on the just-cleared state and left the click-catcher up.
+                            onClick={() => setPageRotation(page.pageNumber, value)}
                             className={`w-full px-3 py-2 text-left text-xs hover:bg-primary-500/20 transition-colors ${
                               value === page.rotation
                                 ? 'bg-primary-500/30 text-primary-300 font-medium'

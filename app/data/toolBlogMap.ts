@@ -34,6 +34,11 @@ const TOOL_BLOG_MAP: Record<string, string[]> = {
   'pdf-to-csv':         ['how-to-convert-pdf-to-csv-online', 'how-to-convert-pdf-to-excel-online'],
   'pdf-to-html':        ['pdf-to-html'],
   'pdf-to-markdown':    ['pdf-to-markdown'],
+  'pdf-to-pptx':        ['how-to-convert-pdf-to-images-online', 'how-to-convert-pdf-to-word-online'],
+  'html-to-pdf':        ['pdf-to-html', 'how-to-edit-a-pdf-online'],
+  'word-to-pdf':        ['how-to-convert-pdf-to-word-online', 'how-to-edit-a-pdf-online'],
+  'excel-to-pdf':       ['how-to-convert-pdf-to-excel-online', 'how-to-convert-pdf-to-csv-online'],
+  ocr:                  ['pdf-to-text', 'how-to-convert-pdf-to-word-online', 'how-to-edit-text-in-a-pdf-online'],
 
   // Edit & Enhance
   compress:             ['how-to-compress-pdf-online', 'split-by-size'],
@@ -45,6 +50,7 @@ const TOOL_BLOG_MAP: Record<string, string[]> = {
   'invert-colors':      ['how-to-edit-a-pdf-online'],
   flatten:              ['how-to-flatten-pdf-online', 'how-to-annotate-a-pdf-online', 'how-to-edit-a-pdf-online'],
   'remove-annotations': ['how-to-sanitize-pdf', 'pdf-metadata-what-is-it-and-how-to-remove'],
+  metadata:             ['pdf-metadata-what-is-it-and-how-to-remove', 'how-to-sanitize-pdf'],
 
   // Content & Media
   'extract-images':     ['how-to-edit-a-pdf-online'],
