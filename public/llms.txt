@@ -7,7 +7,7 @@ EditoraPDF is a free, open-source web application for working with PDF files. It
 ## Key Pages
 
 - [Homepage](https://editorapdf.com/en): Product overview and main editor entry point
-- [PDF Editor](https://editorapdf.com/en/edit): Full-featured in-browser PDF editor
+- [Your Files Stay Private](https://editorapdf.com/en/your-files-stay-private): How EditoraPDF processes PDFs locally in your browser
 - [All PDF Tools](https://editorapdf.com/en/tools): Complete list of available tools
 - [Blog](https://editorapdf.com/en/blog): Educational articles on PDF workflows, privacy, and document management
 - [About](https://editorapdf.com/en/about): Company background and mission
