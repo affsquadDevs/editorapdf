@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import Script from 'next/script'
 import AdSense from './components/AdSense'
+import { isVercelProduction } from './lib/isVercelProduction'
 
 const siteUrl = 'https://editorapdf.com'
 const siteName = 'EditoraPDF'
@@ -94,11 +95,6 @@ export default function RootLayout({
 }: {
   children: React.ReactNode
 }) {
-  const isProductionDeployment = process.env.NODE_ENV === 'production'
-    && process.env.VERCEL === '1'
-    && process.env.VERCEL_ENV === 'production'
-    && process.env.VERCEL_TARGET_ENV === 'production'
-
   // Static <html lang="en"> so every route can be statically/edge-rendered (no headers()).
   // Localized routes correct documentElement.lang on the client via the [locale] layout;
   // the non-locale tree (blog, site-index) is English, so "en" is already correct there.
@@ -118,7 +114,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           }}
         />
         {/* End Google Tag Manager */}
-        {isProductionDeployment && <AdSense />}
+        {isVercelProduction() && <AdSense />}
         {/* Trustpilot TrustBox script — below-fold footer widget; lazyOnload to keep it
             off the critical path. */}
         <Script

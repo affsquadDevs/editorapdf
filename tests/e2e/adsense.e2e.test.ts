@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { chromium, type Browser, type BrowserContext } from 'playwright-core'
 import { BASE_URL } from '../helpers/browser'
+import { makePdf } from '../helpers/fixtures'
 
 const upstream = new URL(BASE_URL)
 const productionOrigin = 'https://editorapdf.com'
@@ -10,6 +11,10 @@ const loader = `${adOrigin}/pagead/js/adsbygoogle.js?client=ca-pub-2980943706375
 // Set E2E_ADSENSE_EXPECT_ENABLED=1 only for a build made with Vercel's production
 // system variables. The exact same checks run against dev, local builds and preview.
 const isProductionDeployment = process.env.E2E_ADSENSE_EXPECT_ENABLED === '1'
+const editorSlotIds = [process.env.ADSENSE_EDITOR_TOP_SLOT, process.env.ADSENSE_EDITOR_BOTTOM_SLOT]
+  .map(id => id?.trim() ?? '')
+const editorSlotsEnabled = isProductionDeployment && editorSlotIds[0] !== editorSlotIds[1] &&
+  editorSlotIds.every(id => /^\d{10}$/.test(id))
 
 let browser: Browser
 beforeAll(async () => {
@@ -24,7 +29,7 @@ beforeAll(async () => {
 })
 afterAll(async () => { await browser?.close() })
 
-async function mockAdSense(context: BrowserContext, origin: string) {
+async function mockAdSense(context: BrowserContext, origin: string, loadEditorAssets = false) {
   const adRequests: string[] = []
 
   // Keep the browser's real document origin while serving app assets from loopback.
@@ -33,9 +38,10 @@ async function mockAdSense(context: BrowserContext, origin: string) {
     const request = route.request()
     const url = new URL(request.url())
     if (url.origin === origin) {
-      // Only HTML and scripts are needed to hydrate this page. In particular,
-      // Chrome may cancel a favicon request while Playwright is proxying it.
-      if (!['document', 'script'].includes(request.resourceType())) return route.abort()
+      // Avoid proxying assets the tests don't need, especially canceled favicon requests.
+      const type = request.resourceType()
+      const isEditorAsset = loadEditorAssets && (type === 'stylesheet' || url.pathname === '/pdfjs/pdf.worker.min.js')
+      if (type !== 'document' && type !== 'script' && !isEditorAsset) return route.abort()
       url.protocol = upstream.protocol
       url.host = upstream.host
       const response = await route.fetch({ url: url.href, maxRedirects: 0, maxRetries: 1 })
@@ -117,6 +123,69 @@ it('keeps direct editor visits free of AdSense and the public footer', async () 
     expect(await page.locator(`link[href="${adOrigin}"]`).count()).toBe(0)
     expect(await page.locator('footer a[href="/fr/privacy-policy"]').count()).toBe(0)
     expect(adRequests).toEqual([])
+  } finally {
+    await context.unrouteAll({ behavior: 'wait' })
+    await context.close()
+  }
+})
+
+it.skipIf(!editorSlotsEnabled)('loads only two in-flow ad units outside the open PDF workspace', async () => {
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1366, height: 560 } })
+  try {
+    const adRequests = await mockAdSense(context, productionOrigin, true)
+    const page = await context.newPage()
+    await page.goto(`${productionOrigin}/en/edit`, { waitUntil: 'networkidle' })
+    const adUnits = page.locator('ins.adsbygoogle')
+    expect(await adUnits.count()).toBe(0)
+    expect(adRequests).toEqual([])
+
+    await page.waitForFunction(() => {
+      const input = document.getElementById('file-input')
+      return input && Object.keys(input).some(key => key.startsWith('__reactProps'))
+    })
+    await page.locator('#file-input').setInputFiles({
+      name: 'ad-placement.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from(await makePdf({ pages: 1 })),
+    })
+    await page.locator('canvas.pdf-canvas-container').first().waitFor({ state: 'visible' })
+    await page.waitForLoadState('networkidle')
+    expect(await adUnits.count()).toBe(0)
+    expect(adRequests).toEqual([])
+
+    await page.setViewportSize({ width: 1366, height: 900 })
+    await page.waitForFunction(() => Reflect.get(window, 'adsbygoogle')?.length === 2)
+
+    expect(await adUnits.count()).toBe(2)
+    expect(adRequests).toEqual([loader])
+    const workspace = page.locator('[data-editor-workspace]')
+    expect(await workspace.locator('ins.adsbygoogle').count()).toBe(0)
+    const placements = await workspace.evaluate(element => {
+      const workspaceBox = element.getBoundingClientRect()
+      return [element.previousElementSibling, element.nextElementSibling].map((sibling, index) => {
+        const unit = sibling?.matches('ins.adsbygoogle') ? sibling : sibling?.querySelector('ins.adsbygoogle')
+        if (!sibling || !unit) return null
+        const box = unit.getBoundingClientRect()
+        return {
+          slotId: unit.getAttribute('data-ad-slot'),
+          visible: box.width > 0 && box.height > 0,
+          outsideWorkspace: index === 0 ? box.bottom <= workspaceBox.top : box.top >= workspaceBox.bottom,
+          inFlow: [sibling, unit].every(node => !['fixed', 'sticky', 'absolute'].includes(getComputedStyle(node).position)),
+        }
+      })
+    })
+    expect(placements).toEqual(editorSlotIds.map(slotId => ({
+      slotId,
+      visible: true,
+      outsideWorkspace: true,
+      inFlow: true,
+    })))
+
+    const workspaceHeight = await workspace.evaluate(element => element.clientHeight)
+    await adUnits.last().evaluate(unit => unit.setAttribute('data-ad-status', 'unfilled'))
+    expect(await page.locator('[data-editor-ad="bottom"]').isVisible()).toBe(false)
+    expect(await adUnits.first().isVisible()).toBe(true)
+    expect(await workspace.evaluate(element => element.clientHeight)).toBeGreaterThan(workspaceHeight)
   } finally {
     await context.unrouteAll({ behavior: 'wait' })
     await context.close()

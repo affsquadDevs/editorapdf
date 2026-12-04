@@ -4,6 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { NextRequest } from 'next/server';
 import { middleware } from '@/middleware';
+import { isEditorPathname } from '@/app/lib/editorRoute';
 import { detectPreferredLocale, normalizeLocale, isSupportedLocale } from '@/i18n/config';
 
 const ORIGIN = 'https://editorapdf.com';
@@ -92,6 +93,29 @@ describe('locale-prefixed tool URLs', () => {
     const r = run('/fr/reverse-page-order?utm_source=guide', { 'accept-language': 'en' });
     expect(r.status).toBe(308);
     expect(r.location).toBe(`${ORIGIN}/fr/tools/reverse-order?utm_source=guide`);
+  });
+});
+
+describe('editor URLs', () => {
+  it.each(['/fr/EDIT', '/fr/%65dit', '/%66r/edit', '/FR/edit', '/fr/edit-pdf', '/fr%2Fedit', '/fr/edit%2F'])('%s redirects to the exact localized editor URL', (alias) => {
+    const response = run(`${alias}?tab=tools&ref=guide`, { cookie: 'NEXT_LOCALE=de' });
+    expect(response.status).toBe(308);
+    expect(response.location).toBe(`${ORIGIN}/fr/edit?tab=tools&ref=guide`);
+    expect(isEditorPathname(alias)).toBe(true);
+  });
+
+  it.each(['/edit', '/EDIT', '/%65dit', '/edit-pdf'])('%s keeps locale negotiation for an unlocalized visit', (alias) => {
+    const response = run(`${alias}?tab=tools`, { cookie: 'NEXT_LOCALE=de', 'accept-language': 'fr' });
+    expect(response.status).toBe(307);
+    expect(response.location).toBe(`${ORIGIN}/de/edit?tab=tools`);
+  });
+
+  it('passes through the exact editor URL and excludes unrelated paths from editor matching', () => {
+    const response = run('/fr/edit?tab=tools');
+    expect(response.location).toBeNull();
+    expect(response.xLocale).toBe('fr');
+    expect(isEditorPathname('/fr/tools/edit')).toBe(false);
+    expect(isEditorPathname('/fr/%ZZedit')).toBe(false);
   });
 });
 

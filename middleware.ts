@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { defaultLocale, detectPreferredLocale, isSupportedLocale, normalizeLocale } from './i18n/config';
+import { matchEditorPathname } from './app/lib/editorRoute';
 
 const LOCALE_AWARE_SECTIONS = new Set([
 	'about', 'contact', 'tools', 'edit', 'how-it-works', 'blog',
@@ -8,7 +9,6 @@ const LOCALE_AWARE_SECTIONS = new Set([
 
 // URLs previously published in guides, and the original metadata-tool slug.
 const LEGACY_PATHS = new Map([
-	['/edit-pdf', '/edit'],
 	['/images-to-pdf', '/tools/images-to-pdf'],
 	['/deletepages', '/tools/delete-pages'],
 	['/digital-signature', '/tools/sign'],
@@ -27,9 +27,13 @@ const CRAWLER = /bot|crawler|spider|slurp|bingpreview|facebookexternalhit|yandex
 export function middleware(req: NextRequest) {
 	const { pathname } = req.nextUrl;
 	const segment = pathname.split('/', 2)[1];
-	const pathLocale = isSupportedLocale(segment) ? normalizeLocale(segment) : undefined;
+	const editor = matchEditorPathname(pathname);
+	const pathLocale = editor?.locale ?? (isSupportedLocale(segment) ? normalizeLocale(segment) : undefined);
 	const subPath = pathLocale ? pathname.slice(segment.length + 1) : pathname;
-	const canonicalPath = LEGACY_PATHS.get(subPath.toLowerCase());
+	// Canonical editor URLs must match the Auto Ads exclusions.
+	const canonicalPath = editor && (!editor.locale || pathname !== `/${editor.locale}/edit`)
+		? '/edit'
+		: LEGACY_PATHS.get(subPath.toLowerCase());
 
 	if (pathLocale && !canonicalPath && pathLocale === segment) {
 		const headers = new Headers(req.headers);

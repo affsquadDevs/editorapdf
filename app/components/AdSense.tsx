@@ -4,9 +4,7 @@ import { usePathname } from 'next/navigation'
 import Script from 'next/script'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { isEditorPathname } from '../lib/editorRoute'
-
-const AD_ORIGIN = 'https://pagead2.googlesyndication.com'
-const APPROVED_ORIGIN = 'https://editorapdf.com'
+import { adsenseApprovedOrigin, adsenseOrigin, adsenseScriptUrl } from '../lib/adsense'
 
 function followEditorBoundaryLink(event: MouseEvent) {
   if (
@@ -34,7 +32,7 @@ export default function AdSense() {
 
   useEffect(() => {
     // The same prerendered page can be served on a Vercel deployment alias.
-    if (window.location.origin !== APPROVED_ORIGIN) return
+    if (window.location.origin !== adsenseApprovedOrigin) return
 
     documentStartedInEditor.current = isEditorPathname(window.location.pathname)
     setIsApprovedOrigin(true)
@@ -53,12 +51,12 @@ export default function AdSense() {
 
   return (
     <>
-      <link rel="dns-prefetch" href={AD_ORIGIN} />
+      <link rel="dns-prefetch" href={adsenseOrigin} />
       <Script
         id="adsense-script"
         async
         strategy="lazyOnload"
-        src={`${AD_ORIGIN}/pagead/js/adsbygoogle.js?client=ca-pub-2980943706375055`}
+        src={adsenseScriptUrl}
         crossOrigin="anonymous"
       />
     </>

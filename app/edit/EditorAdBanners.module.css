@@ -1,0 +1,47 @@
+.banner {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding-block: 0.75rem;
+}
+
+.banner[data-editor-ad='bottom'] {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.slot {
+  display: block;
+  width: 320px;
+  height: 50px;
+}
+
+.banner:has(> .slot[data-ad-status='unfilled']) {
+  display: none;
+}
+
+@media (min-width: 492px) {
+  .slot {
+    width: 468px;
+    height: 60px;
+  }
+}
+
+@media (min-width: 752px) and (min-height: 700px) {
+  .slot {
+    width: 728px;
+    height: 90px;
+  }
+}
+
+@media (min-width: 994px) and (min-height: 700px) {
+  .slot {
+    width: 970px;
+  }
+}
+
+@media (max-width: 319px), (max-height: 579px) {
+  .banner,
+  .slot {
+    display: none;
+  }
+}
