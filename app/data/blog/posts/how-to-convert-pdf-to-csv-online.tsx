@@ -197,612 +197,612 @@ function LocalizedGuide({ locale }: { locale: Exclude<AppLocale, 'en'> }) {
 
   return (
     <>
-    {/* Article Intro */}
-    <div className="mb-8">
-      <p className="text-xl text-surface-300 leading-relaxed mb-4">
-        {c.intro1}
-      </p>
-      <p className="text-lg text-surface-400">
-        {c.intro2}
-      </p>
-    </div>
-
-    {/* Article Content */}
-    <div className="prose prose-invert prose-lg max-w-none">
-      <section className="mb-8">
-        <h2 className="text-3xl font-bold text-white mb-4">{c.s1h}</h2>
-        <p className="text-surface-300 leading-relaxed mb-4">
-          {c.s1p1}
+      {/* Article Intro */}
+      <div className="mb-8">
+        <p className="text-xl text-surface-300 leading-relaxed mb-4">
+          {c.intro1}
         </p>
-        <p className="text-surface-300 leading-relaxed mb-4">
-          {c.s1p2}
+        <p className="text-lg text-surface-400">
+          {c.intro2}
         </p>
-        <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-          <li><strong className="text-white">{c.s1l1s}</strong>{c.s1l1t}</li>
-          <li><strong className="text-white">{c.s1l2s}</strong>{c.s1l2t}</li>
-          <li><strong className="text-white">{c.s1l3s}</strong>{c.s1l3t}</li>
-          <li><strong className="text-white">{c.s1l4s}</strong>{c.s1l4t}</li>
-          <li><strong className="text-white">{c.s1l5s}</strong>{c.s1l5t}</li>
-          <li><strong className="text-white">{c.s1l6s}</strong>{c.s1l6t}</li>
-        </ul>
-        <p className="text-surface-300 leading-relaxed">
-          {c.s1p3}
-        </p>
-      </section>
-
-      <section className="mb-8">
-        <h2 className="text-3xl font-bold text-white mb-4">{c.s2h}</h2>
-        <p className="text-surface-300 leading-relaxed mb-4">
-          {c.s2p1}
-        </p>
-        <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-          <li><strong className="text-white">{c.s2l1s}</strong>{c.s2l1t}</li>
-          <li><strong className="text-white">{c.s2l2s}</strong>{c.s2l2t}</li>
-          <li><strong className="text-white">{c.s2l3s}</strong>{c.s2l3t}</li>
-          <li><strong className="text-white">{c.s2l4s}</strong>{c.s2l4t}</li>
-          <li><strong className="text-white">{c.s2l5s}</strong>{c.s2l5t}</li>
-          <li><strong className="text-white">{c.s2l6s}</strong>{c.s2l6t}</li>
-          <li><strong className="text-white">{c.s2l7s}</strong>{c.s2l7t}</li>
-          <li><strong className="text-white">{c.s2l8s}</strong>{c.s2l8t}</li>
-        </ul>
-        <p className="text-surface-300 leading-relaxed mb-4">
-          {c.s2p2}
-        </p>
-        <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-          <li>{c.s2m1}</li>
-          <li>{c.s2m2}</li>
-          <li>{c.s2m3}</li>
-          <li>{c.s2m4}</li>
-          <li>{c.s2m5}</li>
-        </ul>
-        <p className="text-surface-300 leading-relaxed">
-          {c.s2p3}
-        </p>
-      </section>
-
-      <section className="mb-8">
-        <h2 className="text-3xl font-bold text-white mb-4">{c.s3h}</h2>
-        <p className="text-surface-300 leading-relaxed mb-4">
-          {c.s3p1}
-        </p>
-        <p className="text-surface-300 leading-relaxed mb-4">
-          {c.s3p2}
-        </p>
-        <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-          <li><strong className="text-white">{c.s3l1s}</strong>{c.s3l1t}</li>
-          <li><strong className="text-white">{c.s3l2s}</strong>{c.s3l2t}</li>
-          <li><strong className="text-white">{c.s3l3s}</strong>{c.s3l3t}</li>
-          <li><strong className="text-white">{c.s3l4s}</strong>{c.s3l4t}</li>
-          <li><strong className="text-white">{c.s3l5s}</strong>{c.s3l5t}</li>
-          <li><strong className="text-white">{c.s3l6s}</strong>{c.s3l6t}</li>
-          <li><strong className="text-white">{c.s3l7s}</strong>{c.s3l7t}</li>
-        </ul>
-        <p className="text-surface-300 leading-relaxed mb-4">
-          {c.s3p3}
-        </p>
-        <p className="text-surface-300 leading-relaxed">
-          {c.s3p4a}<Link href={L('/tools/pdf-to-csv')} className="text-primary-400 hover:text-primary-300 underline">{c.s3p4link}</Link>{c.s3p4b}
-        </p>
-      </section>
-
-      <section className="mb-8">
-        <h2 className="text-3xl font-bold text-white mb-4">{c.s4h}</h2>
-        <p className="text-surface-300 leading-relaxed mb-4">
-          {c.s4p1}
-        </p>
-
-        <div className="mb-6">
-          <h3 className="text-2xl font-semibold text-white mb-3">{c.s4st1h}</h3>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            {c.s4st1p1a}<Link href={L('/tools/pdf-to-csv')} className="text-primary-400 hover:text-primary-300 underline">{c.s4st1p1link}</Link>{c.s4st1p1b}
-          </p>
-        </div>
-
-        <div className="mb-6">
-          <h3 className="text-2xl font-semibold text-white mb-3">{c.s4st2h}</h3>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            {c.s4st2p1}
-          </p>
-          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-            <li>{c.s4st2l1}</li>
-            <li>{c.s4st2l2}</li>
-            <li>{c.s4st2l3}</li>
-            <li>{c.s4st2l4}</li>
-            <li>{c.s4st2l5}</li>
-          </ul>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            {c.s4st2p2}
-          </p>
-          <p className="text-surface-300 leading-relaxed">
-            <strong className="text-white">{c.s4st2p3s}</strong>{c.s4st2p3t}
-          </p>
-        </div>
-
-        <div className="mb-6">
-          <h3 className="text-2xl font-semibold text-white mb-3">{c.s4st3h}</h3>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            {c.s4st3p1}
-          </p>
-          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-            <li>{c.s4st3l1}</li>
-            <li>{c.s4st3l2}</li>
-            <li>{c.s4st3l3}</li>
-          </ul>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            {c.s4st3p2}
-          </p>
-          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-            <li><strong className="text-white">{c.s4st3m1s}</strong>{c.s4st3m1t}</li>
-            <li><strong className="text-white">{c.s4st3m2s}</strong>{c.s4st3m2t}</li>
-            <li><strong className="text-white">{c.s4st3m3s}</strong>{c.s4st3m3t}</li>
-            <li><strong className="text-white">{c.s4st3m4s}</strong>{c.s4st3m4t}</li>
-          </ul>
-          <p className="text-surface-300 leading-relaxed">
-            <strong className="text-white">{c.s4st3p3s}</strong>{c.s4st3p3t}
-          </p>
-        </div>
-
-        <div className="mb-6">
-          <h3 className="text-2xl font-semibold text-white mb-3">{c.s4st4h}</h3>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            {c.s4st4p1}
-          </p>
-          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-            <li>{c.s4st4l1}</li>
-            <li>{c.s4st4l2}</li>
-            <li>{c.s4st4l3}</li>
-          </ul>
-          <p className="text-surface-300 leading-relaxed">
-            {c.s4st4p2}
-          </p>
-        </div>
-
-        <div className="mb-6">
-          <h3 className="text-2xl font-semibold text-white mb-3">{c.s4st5h}</h3>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            {c.s4st5p1}
-          </p>
-          <ol className="list-decimal list-inside text-surface-300 space-y-2 mb-4 ml-4">
-            <li>{c.s4st5o1}</li>
-            <li>{c.s4st5o2}</li>
-            <li>{c.s4st5o3}</li>
-            <li>{c.s4st5o4}</li>
-            <li>{c.s4st5o5}</li>
-            <li>{c.s4st5o6}</li>
-          </ol>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            {c.s4st5p2}
-          </p>
-          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-            <li>{c.s4st5m1}</li>
-            <li>{c.s4st5m2}</li>
-            <li>{c.s4st5m3}</li>
-            <li>{c.s4st5m4}</li>
-            <li>{c.s4st5m5}</li>
-          </ul>
-          <p className="text-surface-300 leading-relaxed">
-            {c.s4st5p3}
-          </p>
-        </div>
-
-        <div className="mb-6">
-          <h3 className="text-2xl font-semibold text-white mb-3">{c.s4st6h}</h3>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            {c.s4st6p1}
-          </p>
-          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-            <li><strong className="text-white">{c.s4st6l1s}</strong>{c.s4st6l1t}</li>
-            <li><strong className="text-white">{c.s4st6l2s}</strong>{c.s4st6l2t}</li>
-            <li><strong className="text-white">{c.s4st6l3s}</strong>{c.s4st6l3t}</li>
-          </ul>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            {c.s4st6p2}
-          </p>
-          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-            <li>{c.s4st6m1}</li>
-            <li>{c.s4st6m2}</li>
-            <li>{c.s4st6m3}</li>
-          </ul>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            <strong className="text-white">{c.s4st6p3s}</strong>{c.s4st6p3t}
-          </p>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            <strong className="text-white">{c.s4st6p4s}</strong>{c.s4st6p4t}
-          </p>
-          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-            <li>{c.s4st6n1}</li>
-            <li>{c.s4st6n2}</li>
-            <li>{c.s4st6n3}</li>
-            <li>{c.s4st6n4}</li>
-          </ul>
-          <p className="text-surface-300 leading-relaxed">
-            {c.s4st6p5}
-          </p>
-        </div>
-      </section>
-
-      <section className="mb-8">
-        <h2 className="text-3xl font-bold text-white mb-4">{c.s5h}</h2>
-        <p className="text-surface-300 leading-relaxed mb-4">
-          {c.s5p1}
-        </p>
-
-        <div className="mb-6">
-          <h3 className="text-2xl font-semibold text-white mb-3">{c.s5st1h}</h3>
-          <p className="text-surface-300 leading-relaxed">
-            {c.s5st1p1}
-          </p>
-        </div>
-
-        <div className="mb-6">
-          <h3 className="text-2xl font-semibold text-white mb-3">{c.s5st2h}</h3>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            {c.s5st2p1}
-          </p>
-          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-            <li>{c.s5st2l1}</li>
-            <li>{c.s5st2l2}</li>
-            <li>{c.s5st2l3}</li>
-            <li>{c.s5st2l4}</li>
-            <li>{c.s5st2l5}</li>
-            <li>{c.s5st2l6}</li>
-          </ul>
-          <p className="text-surface-300 leading-relaxed">
-            {c.s5st2p2}
-          </p>
-        </div>
-
-        <div className="mb-6">
-          <h3 className="text-2xl font-semibold text-white mb-3">{c.s5st3h}</h3>
-          <p className="text-surface-300 leading-relaxed">
-            {c.s5st3p1}
-          </p>
-        </div>
-
-        <div className="mb-6">
-          <h3 className="text-2xl font-semibold text-white mb-3">{c.s5st4h}</h3>
-          <p className="text-surface-300 leading-relaxed">
-            {c.s5st4p1}
-          </p>
-        </div>
-
-        <div className="mb-6">
-          <h3 className="text-2xl font-semibold text-white mb-3">{c.s5st5h}</h3>
-          <p className="text-surface-300 leading-relaxed">
-            {c.s5st5p1}
-          </p>
-        </div>
-
-        <div className="mb-6">
-          <h3 className="text-2xl font-semibold text-white mb-3">{c.s5st6h}</h3>
-          <p className="text-surface-300 leading-relaxed">
-            {c.s5st6p1}
-          </p>
-        </div>
-
-        <div className="mb-6">
-          <h3 className="text-2xl font-semibold text-white mb-3">{c.s5st7h}</h3>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            {c.s5st7p1}
-          </p>
-          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-            <li>{c.s5st7l1}</li>
-            <li>{c.s5st7l2}</li>
-            <li>{c.s5st7l3}</li>
-          </ul>
-          <p className="text-surface-300 leading-relaxed">
-            {c.s5st7p2}
-          </p>
-        </div>
-
-        <div className="mb-6">
-          <h3 className="text-2xl font-semibold text-white mb-3">{c.s5st8h}</h3>
-          <p className="text-surface-300 leading-relaxed">
-            {c.s5st8p1}
-          </p>
-        </div>
-      </section>
-
-      <section className="mb-8">
-        <h2 className="text-3xl font-bold text-white mb-4">{c.s6h}</h2>
-        <p className="text-surface-300 leading-relaxed mb-4">
-          {c.s6p1}
-        </p>
-
-        <div className="mb-6">
-          <h3 className="text-2xl font-semibold text-white mb-3">{c.s6st1h}</h3>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            <strong className="text-white">{c.s6st1lead}</strong>
-          </p>
-          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-            <li>{c.s6st1l1}</li>
-            <li>{c.s6st1l2}</li>
-            <li>{c.s6st1l3}</li>
-            <li>{c.s6st1l4}</li>
-            <li>{c.s6st1l5}</li>
-            <li>{c.s6st1l6}</li>
-            <li>{c.s6st1l7}</li>
-            <li>{c.s6st1l8}</li>
-            <li>{c.s6st1l9}</li>
-          </ul>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            <strong className="text-white">{c.s6st1lead2}</strong>
-          </p>
-          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-            <li>{c.s6st1n1}</li>
-            <li>{c.s6st1n2}</li>
-            <li>{c.s6st1n3}</li>
-            <li>{c.s6st1n4}</li>
-            <li>{c.s6st1n5}</li>
-            <li>{c.s6st1n6}</li>
-            <li>{c.s6st1n7}</li>
-            <li>{c.s6st1n8}</li>
-            <li>{c.s6st1n9}</li>
-            <li>{c.s6st1n10}</li>
-          </ul>
-          <p className="text-surface-300 leading-relaxed">
-            <strong className="text-white">{c.s6st1verds}</strong>{c.s6st1verdt}
-          </p>
-        </div>
-
-        <div className="mb-6">
-          <h3 className="text-2xl font-semibold text-white mb-3">{c.s6st2h}</h3>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            <strong className="text-white">{c.s6st2lead}</strong>
-          </p>
-          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-            <li>{c.s6st2l1}</li>
-            <li>{c.s6st2l2}</li>
-            <li>{c.s6st2l3}</li>
-            <li>{c.s6st2l4}</li>
-            <li>{c.s6st2l5}</li>
-            <li>{c.s6st2l6}</li>
-            <li>{c.s6st2l7}</li>
-            <li>{c.s6st2l8}</li>
-            <li>{c.s6st2l9}</li>
-          </ul>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            <strong className="text-white">{c.s6st2lead2}</strong>
-          </p>
-          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-            <li>{c.s6st2n1}</li>
-            <li>{c.s6st2n2}</li>
-            <li>{c.s6st2n3}</li>
-            <li>{c.s6st2n4}</li>
-            <li>{c.s6st2n5}</li>
-            <li>{c.s6st2n6}</li>
-            <li>{c.s6st2n7}</li>
-          </ul>
-          <p className="text-surface-300 leading-relaxed">
-            <strong className="text-white">{c.s6st2verds}</strong>{c.s6st2verdt}
-          </p>
-        </div>
-
-        <div className="mb-6">
-          <h3 className="text-2xl font-semibold text-white mb-3">{c.s6st3h}</h3>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            {c.s6st3p1}
-          </p>
-          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-            <li>{c.s6st3l1}</li>
-            <li>{c.s6st3l2}</li>
-            <li>{c.s6st3l3}</li>
-            <li>{c.s6st3l4}</li>
-          </ul>
-          <p className="text-surface-300 leading-relaxed">
-            <strong className="text-white">{c.s6st3verds}</strong>{c.s6st3verdt}
-          </p>
-        </div>
-
-        <div className="mb-6">
-          <h3 className="text-2xl font-semibold text-white mb-3">{c.s6st4h}</h3>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            {c.s6st4p1}
-          </p>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            <strong className="text-white">{c.s6st4lead}</strong>
-          </p>
-          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-            <li>{c.s6st4l1}</li>
-            <li>{c.s6st4l2}</li>
-            <li>{c.s6st4l3}</li>
-            <li>{c.s6st4l4}</li>
-            <li>{c.s6st4l5}</li>
-            <li>{c.s6st4l6}</li>
-          </ul>
-          <p className="text-surface-300 leading-relaxed mb-4">
-            <strong className="text-white">{c.s6st4lead2}</strong>
-          </p>
-          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-            <li>{c.s6st4n1}</li>
-            <li>{c.s6st4n2}</li>
-            <li>{c.s6st4n3}</li>
-            <li>{c.s6st4n4}</li>
-            <li>{c.s6st4n5}</li>
-            <li>{c.s6st4n6}</li>
-          </ul>
-          <p className="text-surface-300 leading-relaxed">
-            <strong className="text-white">{c.s6st4verds}</strong>{c.s6st4verdt1}<Link href={L('/tools/pdf-to-excel')} className="text-primary-400 hover:text-primary-300 underline">{c.s6st4verdlink}</Link>{c.s6st4verdt2}
-          </p>
-        </div>
-      </section>
-
-      <section className="mb-8">
-        <h2 className="text-3xl font-bold text-white mb-4">{c.faqh}</h2>
-
-        <div className="space-y-6">
-          <div>
-            <h3 className="text-xl font-semibold text-white mb-2">{c.fv1q}</h3>
-            <p className="text-surface-300 leading-relaxed">
-              {c.fv1a1}<Link href={L('/tools/pdf-to-csv')} className="text-primary-400 hover:text-primary-300 underline">{c.fv1alink}</Link>{c.fv1a2}
-            </p>
-          </div>
-
-          <div>
-            <h3 className="text-xl font-semibold text-white mb-2">{c.fv2q}</h3>
-            <p className="text-surface-300 leading-relaxed">
-              {c.fv2a}
-            </p>
-          </div>
-
-          <div>
-            <h3 className="text-xl font-semibold text-white mb-2">{c.fv3q}</h3>
-            <p className="text-surface-300 leading-relaxed">
-              {c.fv3a}
-            </p>
-          </div>
-
-          <div>
-            <h3 className="text-xl font-semibold text-white mb-2">{c.fv4q}</h3>
-            <p className="text-surface-300 leading-relaxed">
-              {c.fv4a1}<Link href={L('/tools/split')} className="text-primary-400 hover:text-primary-300 underline">{c.fv4alink}</Link>{c.fv4a2}
-            </p>
-          </div>
-
-          <div>
-            <h3 className="text-xl font-semibold text-white mb-2">{c.fv5q}</h3>
-            <p className="text-surface-300 leading-relaxed">
-              {c.fv5a}
-            </p>
-          </div>
-
-          <div>
-            <h3 className="text-xl font-semibold text-white mb-2">{c.fv6q}</h3>
-            <p className="text-surface-300 leading-relaxed">
-              {c.fv6a}
-            </p>
-          </div>
-
-          <div>
-            <h3 className="text-xl font-semibold text-white mb-2">{c.fv7q}</h3>
-            <p className="text-surface-300 leading-relaxed">
-              {c.fv7a1}<Link href={L('/tools/pdf-to-excel')} className="text-primary-400 hover:text-primary-300 underline">{c.fv7alink}</Link>{c.fv7a2}
-            </p>
-          </div>
-
-          <div>
-            <h3 className="text-xl font-semibold text-white mb-2">{c.fv8q}</h3>
-            <p className="text-surface-300 leading-relaxed">
-              {c.fv8a}
-            </p>
-          </div>
-
-          <div>
-            <h3 className="text-xl font-semibold text-white mb-2">{c.fv9q}</h3>
-            <p className="text-surface-300 leading-relaxed">
-              {c.fv9a1}<Link href={L('/tools/ocr')} className="text-primary-400 hover:text-primary-300 underline">{c.fv9alink}</Link>{c.fv9a2}
-            </p>
-          </div>
-
-          <div>
-            <h3 className="text-xl font-semibold text-white mb-2">{c.fv10q}</h3>
-            <p className="text-surface-300 leading-relaxed">
-              {c.fv10a}
-            </p>
-          </div>
-
-          <div>
-            <h3 className="text-xl font-semibold text-white mb-2">{c.fv11q}</h3>
-            <p className="text-surface-300 leading-relaxed">
-              {c.fv11a}
-            </p>
-          </div>
-
-          <div>
-            <h3 className="text-xl font-semibold text-white mb-2">{c.fv12q}</h3>
-            <p className="text-surface-300 leading-relaxed">
-              {c.fv12a1}<Link href={L('/edit')} className="text-primary-400 hover:text-primary-300 underline">{c.fv12alink}</Link>{c.fv12a2}
-            </p>
-          </div>
-
-          <div>
-            <h3 className="text-xl font-semibold text-white mb-2">{c.fv13q}</h3>
-            <p className="text-surface-300 leading-relaxed">
-              {c.fv13a}
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="mb-8">
-        <h2 className="text-3xl font-bold text-white mb-4">{c.s8h}</h2>
-        <p className="text-surface-300 leading-relaxed mb-4">
-          {c.s8p1}
-        </p>
-        <p className="text-surface-300 leading-relaxed mb-4">
-          {c.s8p2}
-        </p>
-        <p className="text-surface-300 leading-relaxed mb-4">
-          {c.s8p3}
-        </p>
-        <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
-          <li>{c.s8l1}</li>
-          <li>{c.s8l2}</li>
-          <li>{c.s8l3}</li>
-          <li>{c.s8l4}</li>
-          <li>{c.s8l5}</li>
-          <li>{c.s8l6}</li>
-          <li>{c.s8l7}</li>
-        </ul>
-        <p className="text-surface-300 leading-relaxed mb-4">
-          {c.s8p4a}<Link href={L('/tools/pdf-to-csv')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link1}</Link>{c.s8p4b}<Link href={L('/edit')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link2}</Link>{c.s8p4c}<Link href={L('/tools/compress')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link3}</Link>{c.s8p4d}<Link href={L('/tools/merge')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link4}</Link>{c.s8p4e}
-        </p>
-        <p className="text-surface-300 leading-relaxed">
-          {c.s8p5}
-        </p>
-      </section>
-    </div>
-
-    {/* Related Articles */}
-    <div className="mt-12 pt-8 border-t border-surface-700/50">
-      <h3 className="text-2xl font-bold text-white mb-6">{relatedHeading}</h3>
-      <div className="grid md:grid-cols-2 gap-4">
-        <Link
-          href={L('/blog/how-to-convert-pdf-to-excel-online')}
-          className="group p-4 rounded-lg border border-surface-700/50 hover:border-primary-500/50 transition-all"
-        >
-          <h4 className="text-lg font-semibold text-white mb-2 group-hover:text-primary-400 transition-colors">
-            {c.relTitle1}
-          </h4>
-          <p className="text-surface-400 text-sm">
-            {c.relDesc1}
-          </p>
-        </Link>
-        <Link
-          href={L('/blog/how-to-merge-pdf-files-online')}
-          className="group p-4 rounded-lg border border-surface-700/50 hover:border-primary-500/50 transition-all"
-        >
-          <h4 className="text-lg font-semibold text-white mb-2 group-hover:text-primary-400 transition-colors">
-            {c.relTitle2}
-          </h4>
-          <p className="text-surface-400 text-sm">
-            {c.relDesc2}
-          </p>
-        </Link>
-        <Link
-          href={L('/blog/how-to-split-pdf-files-online')}
-          className="group p-4 rounded-lg border border-surface-700/50 hover:border-primary-500/50 transition-all"
-        >
-          <h4 className="text-lg font-semibold text-white mb-2 group-hover:text-primary-400 transition-colors">
-            {c.relTitle3}
-          </h4>
-          <p className="text-surface-400 text-sm">
-            {c.relDesc3}
-          </p>
-        </Link>
-        <Link
-          href={L('/blog/how-to-edit-a-pdf-online')}
-          className="group p-4 rounded-lg border border-surface-700/50 hover:border-primary-500/50 transition-all"
-        >
-          <h4 className="text-lg font-semibold text-white mb-2 group-hover:text-primary-400 transition-colors">
-            {c.relTitle4}
-          </h4>
-          <p className="text-surface-400 text-sm">
-            {c.relDesc4}
-          </p>
-        </Link>
       </div>
-    </div>
+
+      {/* Article Content */}
+      <div className="prose prose-invert prose-lg max-w-none">
+        <section className="mb-8">
+          <h2 className="text-3xl font-bold text-white mb-4">{c.s1h}</h2>
+          <p className="text-surface-300 leading-relaxed mb-4">
+            {c.s1p1}
+          </p>
+          <p className="text-surface-300 leading-relaxed mb-4">
+            {c.s1p2}
+          </p>
+          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+            <li><strong className="text-white">{c.s1l1s}</strong>{c.s1l1t}</li>
+            <li><strong className="text-white">{c.s1l2s}</strong>{c.s1l2t}</li>
+            <li><strong className="text-white">{c.s1l3s}</strong>{c.s1l3t}</li>
+            <li><strong className="text-white">{c.s1l4s}</strong>{c.s1l4t}</li>
+            <li><strong className="text-white">{c.s1l5s}</strong>{c.s1l5t}</li>
+            <li><strong className="text-white">{c.s1l6s}</strong>{c.s1l6t}</li>
+          </ul>
+          <p className="text-surface-300 leading-relaxed">
+            {c.s1p3}
+          </p>
+        </section>
+
+        <section className="mb-8">
+          <h2 className="text-3xl font-bold text-white mb-4">{c.s2h}</h2>
+          <p className="text-surface-300 leading-relaxed mb-4">
+            {c.s2p1}
+          </p>
+          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+            <li><strong className="text-white">{c.s2l1s}</strong>{c.s2l1t}</li>
+            <li><strong className="text-white">{c.s2l2s}</strong>{c.s2l2t}</li>
+            <li><strong className="text-white">{c.s2l3s}</strong>{c.s2l3t}</li>
+            <li><strong className="text-white">{c.s2l4s}</strong>{c.s2l4t}</li>
+            <li><strong className="text-white">{c.s2l5s}</strong>{c.s2l5t}</li>
+            <li><strong className="text-white">{c.s2l6s}</strong>{c.s2l6t}</li>
+            <li><strong className="text-white">{c.s2l7s}</strong>{c.s2l7t}</li>
+            <li><strong className="text-white">{c.s2l8s}</strong>{c.s2l8t}</li>
+          </ul>
+          <p className="text-surface-300 leading-relaxed mb-4">
+            {c.s2p2}
+          </p>
+          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+            <li>{c.s2m1}</li>
+            <li>{c.s2m2}</li>
+            <li>{c.s2m3}</li>
+            <li>{c.s2m4}</li>
+            <li>{c.s2m5}</li>
+          </ul>
+          <p className="text-surface-300 leading-relaxed">
+            {c.s2p3}
+          </p>
+        </section>
+
+        <section className="mb-8">
+          <h2 className="text-3xl font-bold text-white mb-4">{c.s3h}</h2>
+          <p className="text-surface-300 leading-relaxed mb-4">
+            {c.s3p1}
+          </p>
+          <p className="text-surface-300 leading-relaxed mb-4">
+            {c.s3p2}
+          </p>
+          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+            <li><strong className="text-white">{c.s3l1s}</strong>{c.s3l1t}</li>
+            <li><strong className="text-white">{c.s3l2s}</strong>{c.s3l2t}</li>
+            <li><strong className="text-white">{c.s3l3s}</strong>{c.s3l3t}</li>
+            <li><strong className="text-white">{c.s3l4s}</strong>{c.s3l4t}</li>
+            <li><strong className="text-white">{c.s3l5s}</strong>{c.s3l5t}</li>
+            <li><strong className="text-white">{c.s3l6s}</strong>{c.s3l6t}</li>
+            <li><strong className="text-white">{c.s3l7s}</strong>{c.s3l7t}</li>
+          </ul>
+          <p className="text-surface-300 leading-relaxed mb-4">
+            {c.s3p3}
+          </p>
+          <p className="text-surface-300 leading-relaxed">
+            {c.s3p4a}<Link href={L('/tools/pdf-to-csv')} className="text-primary-400 hover:text-primary-300 underline">{c.s3p4link}</Link>{c.s3p4b}
+          </p>
+        </section>
+
+        <section className="mb-8">
+          <h2 className="text-3xl font-bold text-white mb-4">{c.s4h}</h2>
+          <p className="text-surface-300 leading-relaxed mb-4">
+            {c.s4p1}
+          </p>
+
+          <div className="mb-6">
+            <h3 className="text-2xl font-semibold text-white mb-3">{c.s4st1h}</h3>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              {c.s4st1p1a}<Link href={L('/tools/pdf-to-csv')} className="text-primary-400 hover:text-primary-300 underline">{c.s4st1p1link}</Link>{c.s4st1p1b}
+            </p>
+          </div>
+
+          <div className="mb-6">
+            <h3 className="text-2xl font-semibold text-white mb-3">{c.s4st2h}</h3>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              {c.s4st2p1}
+            </p>
+            <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+              <li>{c.s4st2l1}</li>
+              <li>{c.s4st2l2}</li>
+              <li>{c.s4st2l3}</li>
+              <li>{c.s4st2l4}</li>
+              <li>{c.s4st2l5}</li>
+            </ul>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              {c.s4st2p2}
+            </p>
+            <p className="text-surface-300 leading-relaxed">
+              <strong className="text-white">{c.s4st2p3s}</strong>{c.s4st2p3t}
+            </p>
+          </div>
+
+          <div className="mb-6">
+            <h3 className="text-2xl font-semibold text-white mb-3">{c.s4st3h}</h3>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              {c.s4st3p1}
+            </p>
+            <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+              <li>{c.s4st3l1}</li>
+              <li>{c.s4st3l2}</li>
+              <li>{c.s4st3l3}</li>
+            </ul>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              {c.s4st3p2}
+            </p>
+            <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+              <li><strong className="text-white">{c.s4st3m1s}</strong>{c.s4st3m1t}</li>
+              <li><strong className="text-white">{c.s4st3m2s}</strong>{c.s4st3m2t}</li>
+              <li><strong className="text-white">{c.s4st3m3s}</strong>{c.s4st3m3t}</li>
+              <li><strong className="text-white">{c.s4st3m4s}</strong>{c.s4st3m4t}</li>
+            </ul>
+            <p className="text-surface-300 leading-relaxed">
+              <strong className="text-white">{c.s4st3p3s}</strong>{c.s4st3p3t}
+            </p>
+          </div>
+
+          <div className="mb-6">
+            <h3 className="text-2xl font-semibold text-white mb-3">{c.s4st4h}</h3>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              {c.s4st4p1}
+            </p>
+            <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+              <li>{c.s4st4l1}</li>
+              <li>{c.s4st4l2}</li>
+              <li>{c.s4st4l3}</li>
+            </ul>
+            <p className="text-surface-300 leading-relaxed">
+              {c.s4st4p2}
+            </p>
+          </div>
+
+          <div className="mb-6">
+            <h3 className="text-2xl font-semibold text-white mb-3">{c.s4st5h}</h3>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              {c.s4st5p1}
+            </p>
+            <ol className="list-decimal list-inside text-surface-300 space-y-2 mb-4 ml-4">
+              <li>{c.s4st5o1}</li>
+              <li>{c.s4st5o2}</li>
+              <li>{c.s4st5o3}</li>
+              <li>{c.s4st5o4}</li>
+              <li>{c.s4st5o5}</li>
+              <li>{c.s4st5o6}</li>
+            </ol>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              {c.s4st5p2}
+            </p>
+            <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+              <li>{c.s4st5m1}</li>
+              <li>{c.s4st5m2}</li>
+              <li>{c.s4st5m3}</li>
+              <li>{c.s4st5m4}</li>
+              <li>{c.s4st5m5}</li>
+            </ul>
+            <p className="text-surface-300 leading-relaxed">
+              {c.s4st5p3}
+            </p>
+          </div>
+
+          <div className="mb-6">
+            <h3 className="text-2xl font-semibold text-white mb-3">{c.s4st6h}</h3>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              {c.s4st6p1}
+            </p>
+            <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+              <li><strong className="text-white">{c.s4st6l1s}</strong>{c.s4st6l1t}</li>
+              <li><strong className="text-white">{c.s4st6l2s}</strong>{c.s4st6l2t}</li>
+              <li><strong className="text-white">{c.s4st6l3s}</strong>{c.s4st6l3t}</li>
+            </ul>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              {c.s4st6p2}
+            </p>
+            <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+              <li>{c.s4st6m1}</li>
+              <li>{c.s4st6m2}</li>
+              <li>{c.s4st6m3}</li>
+            </ul>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              <strong className="text-white">{c.s4st6p3s}</strong>{c.s4st6p3t}
+            </p>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              <strong className="text-white">{c.s4st6p4s}</strong>{c.s4st6p4t}
+            </p>
+            <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+              <li>{c.s4st6n1}</li>
+              <li>{c.s4st6n2}</li>
+              <li>{c.s4st6n3}</li>
+              <li>{c.s4st6n4}</li>
+            </ul>
+            <p className="text-surface-300 leading-relaxed">
+              {c.s4st6p5}
+            </p>
+          </div>
+        </section>
+
+        <section className="mb-8">
+          <h2 className="text-3xl font-bold text-white mb-4">{c.s5h}</h2>
+          <p className="text-surface-300 leading-relaxed mb-4">
+            {c.s5p1}
+          </p>
+
+          <div className="mb-6">
+            <h3 className="text-2xl font-semibold text-white mb-3">{c.s5st1h}</h3>
+            <p className="text-surface-300 leading-relaxed">
+              {c.s5st1p1}
+            </p>
+          </div>
+
+          <div className="mb-6">
+            <h3 className="text-2xl font-semibold text-white mb-3">{c.s5st2h}</h3>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              {c.s5st2p1}
+            </p>
+            <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+              <li>{c.s5st2l1}</li>
+              <li>{c.s5st2l2}</li>
+              <li>{c.s5st2l3}</li>
+              <li>{c.s5st2l4}</li>
+              <li>{c.s5st2l5}</li>
+              <li>{c.s5st2l6}</li>
+            </ul>
+            <p className="text-surface-300 leading-relaxed">
+              {c.s5st2p2}
+            </p>
+          </div>
+
+          <div className="mb-6">
+            <h3 className="text-2xl font-semibold text-white mb-3">{c.s5st3h}</h3>
+            <p className="text-surface-300 leading-relaxed">
+              {c.s5st3p1}
+            </p>
+          </div>
+
+          <div className="mb-6">
+            <h3 className="text-2xl font-semibold text-white mb-3">{c.s5st4h}</h3>
+            <p className="text-surface-300 leading-relaxed">
+              {c.s5st4p1}
+            </p>
+          </div>
+
+          <div className="mb-6">
+            <h3 className="text-2xl font-semibold text-white mb-3">{c.s5st5h}</h3>
+            <p className="text-surface-300 leading-relaxed">
+              {c.s5st5p1}
+            </p>
+          </div>
+
+          <div className="mb-6">
+            <h3 className="text-2xl font-semibold text-white mb-3">{c.s5st6h}</h3>
+            <p className="text-surface-300 leading-relaxed">
+              {c.s5st6p1}
+            </p>
+          </div>
+
+          <div className="mb-6">
+            <h3 className="text-2xl font-semibold text-white mb-3">{c.s5st7h}</h3>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              {c.s5st7p1}
+            </p>
+            <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+              <li>{c.s5st7l1}</li>
+              <li>{c.s5st7l2}</li>
+              <li>{c.s5st7l3}</li>
+            </ul>
+            <p className="text-surface-300 leading-relaxed">
+              {c.s5st7p2}
+            </p>
+          </div>
+
+          <div className="mb-6">
+            <h3 className="text-2xl font-semibold text-white mb-3">{c.s5st8h}</h3>
+            <p className="text-surface-300 leading-relaxed">
+              {c.s5st8p1}
+            </p>
+          </div>
+        </section>
+
+        <section className="mb-8">
+          <h2 className="text-3xl font-bold text-white mb-4">{c.s6h}</h2>
+          <p className="text-surface-300 leading-relaxed mb-4">
+            {c.s6p1}
+          </p>
+
+          <div className="mb-6">
+            <h3 className="text-2xl font-semibold text-white mb-3">{c.s6st1h}</h3>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              <strong className="text-white">{c.s6st1lead}</strong>
+            </p>
+            <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+              <li>{c.s6st1l1}</li>
+              <li>{c.s6st1l2}</li>
+              <li>{c.s6st1l3}</li>
+              <li>{c.s6st1l4}</li>
+              <li>{c.s6st1l5}</li>
+              <li>{c.s6st1l6}</li>
+              <li>{c.s6st1l7}</li>
+              <li>{c.s6st1l8}</li>
+              <li>{c.s6st1l9}</li>
+            </ul>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              <strong className="text-white">{c.s6st1lead2}</strong>
+            </p>
+            <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+              <li>{c.s6st1n1}</li>
+              <li>{c.s6st1n2}</li>
+              <li>{c.s6st1n3}</li>
+              <li>{c.s6st1n4}</li>
+              <li>{c.s6st1n5}</li>
+              <li>{c.s6st1n6}</li>
+              <li>{c.s6st1n7}</li>
+              <li>{c.s6st1n8}</li>
+              <li>{c.s6st1n9}</li>
+              <li>{c.s6st1n10}</li>
+            </ul>
+            <p className="text-surface-300 leading-relaxed">
+              <strong className="text-white">{c.s6st1verds}</strong>{c.s6st1verdt}
+            </p>
+          </div>
+
+          <div className="mb-6">
+            <h3 className="text-2xl font-semibold text-white mb-3">{c.s6st2h}</h3>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              <strong className="text-white">{c.s6st2lead}</strong>
+            </p>
+            <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+              <li>{c.s6st2l1}</li>
+              <li>{c.s6st2l2}</li>
+              <li>{c.s6st2l3}</li>
+              <li>{c.s6st2l4}</li>
+              <li>{c.s6st2l5}</li>
+              <li>{c.s6st2l6}</li>
+              <li>{c.s6st2l7}</li>
+              <li>{c.s6st2l8}</li>
+              <li>{c.s6st2l9}</li>
+            </ul>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              <strong className="text-white">{c.s6st2lead2}</strong>
+            </p>
+            <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+              <li>{c.s6st2n1}</li>
+              <li>{c.s6st2n2}</li>
+              <li>{c.s6st2n3}</li>
+              <li>{c.s6st2n4}</li>
+              <li>{c.s6st2n5}</li>
+              <li>{c.s6st2n6}</li>
+              <li>{c.s6st2n7}</li>
+            </ul>
+            <p className="text-surface-300 leading-relaxed">
+              <strong className="text-white">{c.s6st2verds}</strong>{c.s6st2verdt}
+            </p>
+          </div>
+
+          <div className="mb-6">
+            <h3 className="text-2xl font-semibold text-white mb-3">{c.s6st3h}</h3>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              {c.s6st3p1}
+            </p>
+            <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+              <li>{c.s6st3l1}</li>
+              <li>{c.s6st3l2}</li>
+              <li>{c.s6st3l3}</li>
+              <li>{c.s6st3l4}</li>
+            </ul>
+            <p className="text-surface-300 leading-relaxed">
+              <strong className="text-white">{c.s6st3verds}</strong>{c.s6st3verdt}
+            </p>
+          </div>
+
+          <div className="mb-6">
+            <h3 className="text-2xl font-semibold text-white mb-3">{c.s6st4h}</h3>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              {c.s6st4p1}
+            </p>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              <strong className="text-white">{c.s6st4lead}</strong>
+            </p>
+            <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+              <li>{c.s6st4l1}</li>
+              <li>{c.s6st4l2}</li>
+              <li>{c.s6st4l3}</li>
+              <li>{c.s6st4l4}</li>
+              <li>{c.s6st4l5}</li>
+              <li>{c.s6st4l6}</li>
+            </ul>
+            <p className="text-surface-300 leading-relaxed mb-4">
+              <strong className="text-white">{c.s6st4lead2}</strong>
+            </p>
+            <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+              <li>{c.s6st4n1}</li>
+              <li>{c.s6st4n2}</li>
+              <li>{c.s6st4n3}</li>
+              <li>{c.s6st4n4}</li>
+              <li>{c.s6st4n5}</li>
+              <li>{c.s6st4n6}</li>
+            </ul>
+            <p className="text-surface-300 leading-relaxed">
+              <strong className="text-white">{c.s6st4verds}</strong>{c.s6st4verdt1}<Link href={L('/tools/pdf-to-excel')} className="text-primary-400 hover:text-primary-300 underline">{c.s6st4verdlink}</Link>{c.s6st4verdt2}
+            </p>
+          </div>
+        </section>
+
+        <section className="mb-8">
+          <h2 className="text-3xl font-bold text-white mb-4">{c.faqh}</h2>
+
+          <div className="space-y-6">
+            <div>
+              <h3 className="text-xl font-semibold text-white mb-2">{c.fv1q}</h3>
+              <p className="text-surface-300 leading-relaxed">
+                {c.fv1a1}<Link href={L('/tools/pdf-to-csv')} className="text-primary-400 hover:text-primary-300 underline">{c.fv1alink}</Link>{c.fv1a2}
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-xl font-semibold text-white mb-2">{c.fv2q}</h3>
+              <p className="text-surface-300 leading-relaxed">
+                {c.fv2a}
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-xl font-semibold text-white mb-2">{c.fv3q}</h3>
+              <p className="text-surface-300 leading-relaxed">
+                {c.fv3a}
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-xl font-semibold text-white mb-2">{c.fv4q}</h3>
+              <p className="text-surface-300 leading-relaxed">
+                {c.fv4a1}<Link href={L('/tools/split')} className="text-primary-400 hover:text-primary-300 underline">{c.fv4alink}</Link>{c.fv4a2}
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-xl font-semibold text-white mb-2">{c.fv5q}</h3>
+              <p className="text-surface-300 leading-relaxed">
+                {c.fv5a}
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-xl font-semibold text-white mb-2">{c.fv6q}</h3>
+              <p className="text-surface-300 leading-relaxed">
+                {c.fv6a}
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-xl font-semibold text-white mb-2">{c.fv7q}</h3>
+              <p className="text-surface-300 leading-relaxed">
+                {c.fv7a1}<Link href={L('/tools/pdf-to-excel')} className="text-primary-400 hover:text-primary-300 underline">{c.fv7alink}</Link>{c.fv7a2}
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-xl font-semibold text-white mb-2">{c.fv8q}</h3>
+              <p className="text-surface-300 leading-relaxed">
+                {c.fv8a}
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-xl font-semibold text-white mb-2">{c.fv9q}</h3>
+              <p className="text-surface-300 leading-relaxed">
+                {c.fv9a1}<Link href={L('/tools/ocr')} className="text-primary-400 hover:text-primary-300 underline">{c.fv9alink}</Link>{c.fv9a2}
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-xl font-semibold text-white mb-2">{c.fv10q}</h3>
+              <p className="text-surface-300 leading-relaxed">
+                {c.fv10a}
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-xl font-semibold text-white mb-2">{c.fv11q}</h3>
+              <p className="text-surface-300 leading-relaxed">
+                {c.fv11a}
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-xl font-semibold text-white mb-2">{c.fv12q}</h3>
+              <p className="text-surface-300 leading-relaxed">
+                {c.fv12a1}<Link href={L('/edit')} className="text-primary-400 hover:text-primary-300 underline">{c.fv12alink}</Link>{c.fv12a2}
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-xl font-semibold text-white mb-2">{c.fv13q}</h3>
+              <p className="text-surface-300 leading-relaxed">
+                {c.fv13a}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="mb-8">
+          <h2 className="text-3xl font-bold text-white mb-4">{c.s8h}</h2>
+          <p className="text-surface-300 leading-relaxed mb-4">
+            {c.s8p1}
+          </p>
+          <p className="text-surface-300 leading-relaxed mb-4">
+            {c.s8p2}
+          </p>
+          <p className="text-surface-300 leading-relaxed mb-4">
+            {c.s8p3}
+          </p>
+          <ul className="list-disc list-inside text-surface-300 space-y-2 mb-4 ml-4">
+            <li>{c.s8l1}</li>
+            <li>{c.s8l2}</li>
+            <li>{c.s8l3}</li>
+            <li>{c.s8l4}</li>
+            <li>{c.s8l5}</li>
+            <li>{c.s8l6}</li>
+            <li>{c.s8l7}</li>
+          </ul>
+          <p className="text-surface-300 leading-relaxed mb-4">
+            {c.s8p4a}<Link href={L('/tools/pdf-to-csv')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link1}</Link>{c.s8p4b}<Link href={L('/edit')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link2}</Link>{c.s8p4c}<Link href={L('/tools/compress')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link3}</Link>{c.s8p4d}<Link href={L('/tools/merge')} className="text-primary-400 hover:text-primary-300 underline">{c.s8p4link4}</Link>{c.s8p4e}
+          </p>
+          <p className="text-surface-300 leading-relaxed">
+            {c.s8p5}
+          </p>
+        </section>
+      </div>
+
+      {/* Related Articles */}
+      <div className="mt-12 pt-8 border-t border-surface-700/50">
+        <h3 className="text-2xl font-bold text-white mb-6">{relatedHeading}</h3>
+        <div className="grid md:grid-cols-2 gap-4">
+          <Link
+            href={L('/blog/how-to-convert-pdf-to-excel-online')}
+            className="group p-4 rounded-lg border border-surface-700/50 hover:border-primary-500/50 transition-all"
+          >
+            <h4 className="text-lg font-semibold text-white mb-2 group-hover:text-primary-400 transition-colors">
+              {c.relTitle1}
+            </h4>
+            <p className="text-surface-400 text-sm">
+              {c.relDesc1}
+            </p>
+          </Link>
+          <Link
+            href={L('/blog/how-to-merge-pdf-files-online')}
+            className="group p-4 rounded-lg border border-surface-700/50 hover:border-primary-500/50 transition-all"
+          >
+            <h4 className="text-lg font-semibold text-white mb-2 group-hover:text-primary-400 transition-colors">
+              {c.relTitle2}
+            </h4>
+            <p className="text-surface-400 text-sm">
+              {c.relDesc2}
+            </p>
+          </Link>
+          <Link
+            href={L('/blog/how-to-split-pdf-files-online')}
+            className="group p-4 rounded-lg border border-surface-700/50 hover:border-primary-500/50 transition-all"
+          >
+            <h4 className="text-lg font-semibold text-white mb-2 group-hover:text-primary-400 transition-colors">
+              {c.relTitle3}
+            </h4>
+            <p className="text-surface-400 text-sm">
+              {c.relDesc3}
+            </p>
+          </Link>
+          <Link
+            href={L('/blog/how-to-edit-a-pdf-online')}
+            className="group p-4 rounded-lg border border-surface-700/50 hover:border-primary-500/50 transition-all"
+          >
+            <h4 className="text-lg font-semibold text-white mb-2 group-hover:text-primary-400 transition-colors">
+              {c.relTitle4}
+            </h4>
+            <p className="text-surface-400 text-sm">
+              {c.relDesc4}
+            </p>
+          </Link>
+        </div>
+      </div>
     </>
   )
 }
