@@ -5,7 +5,7 @@
  * Tests whose name starts with "BUG:" encode the expected behaviour and FAIL on the current code.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
-import { usePdfStore } from '@/app/store/pdfStore';
+import { MIN_EDITOR_ZOOM, usePdfStore } from '@/app/store/pdfStore';
 import type { PdfPage } from '@/app/store/pdfStore';
 
 const S = () => usePdfStore.getState();
@@ -45,11 +45,11 @@ describe('pdfStore - pages', () => {
     expect(S().pages.find((p) => p.id === 'page-2')!.deleted).toBe(true);
   });
 
-  it('clamps zoom to 50%..300%', () => {
+  it('clamps zoom to 10%..300%', () => {
     S().setZoom(10);
     expect(S().zoom).toBe(3);
-    S().setZoom(0.1);
-    expect(S().zoom).toBe(0.5);
+    S().setZoom(0.05);
+    expect(S().zoom).toBe(MIN_EDITOR_ZOOM);
   });
 
   it('reset() clears the document', () => {

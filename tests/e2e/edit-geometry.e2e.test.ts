@@ -77,27 +77,73 @@ describe('editor - overlay geometry', () => {
     await s.close();
   });
 
-  it('BUG: phone viewport (390px) at the default 100% zoom - overlay layer matches the page', async () => {
+  it('phone viewport (390px) opens the editor with Pages collapsed and the overlay aligned', async () => {
     const s = await EditorSession.open(browser, { viewport: { width: 390, height: 844 } });
     await s.load(await makePdf({ pages: 1 }));
-    // close the page sidebar that covers the screen on mobile
-    await s.page.locator('div.fixed.inset-0.bg-black\\/50').click({ position: { x: 360, y: 400 } });
-    await s.page.waitForTimeout(400);
+    const pages = s.page.getByRole('button', { name: 'Pages', exact: true });
+    expect(await pages.getAttribute('aria-expanded')).toBe('false');
+    expect(await s.thumbnails().first().isVisible()).toBe(false);
     const g = await layerMatchesCanvas(s);
     expectGlued(g);
     await s.close();
   });
 
-  it('BUG: phone viewport (390px) - text lands where the user tapped', async () => {
-    const s = await EditorSession.open(browser, { viewport: { width: 390, height: 844 } });
-    await s.load(await makePdf({ pages: 1 }));
-    await s.page.locator('div.fixed.inset-0.bg-black\\/50').click({ position: { x: 360, y: 400 } });
-    await s.page.waitForTimeout(400);
+  it('phone viewport (390px) keeps Pages inline and places text where tapped after page selection', async () => {
+    const s = await EditorSession.open(browser, { viewport: { width: 390, height: 844 }, touch: true });
+    await s.load(await makePdf({ pages: 5 }));
+    const pages = s.page.getByRole('button', { name: 'Pages', exact: true });
+    await pages.tap();
+    expect(await pages.getAttribute('aria-expanded')).toBe('true');
+    const strip = s.page.locator('#editor-page-thumbnails');
+    expect(await strip.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+    const viewportOverflow = await s.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(viewportOverflow).toBeLessThanOrEqual(1);
+
+    await s.page.getByRole('button', { name: 'Page 2', exact: true }).press('Enter');
+    expect(await pages.getAttribute('aria-expanded')).toBe('false');
+    expect(await strip.isVisible()).toBe(false);
+    expect(await pages.evaluate((element) => document.activeElement === element)).toBe(true);
+    await s.settle();
     await s.tool('text');
-    await s.clickPage(0.5, 0.5);
+    const point = await s.pagePoint(0.5, 0.5);
+    await s.page.touchscreen.tap(point.x, point.y);
     await s.page.waitForFunction(() => document.querySelectorAll('.overlay-item').length === 1, null, { timeout: 5_000 });
-    expectNear((await placedTexts(await s.exportBytes())).find((i) => i.str === 'New Text'), 0.5, 0.5);
+    expectNear((await placedTexts(await s.exportBytes(), 2)).find((i) => i.str === 'New Text'), 0.5, 0.5);
     await s.close();
+  });
+
+  it('fits the entire page on a phone while the properties dock stays outside the canvas viewport', async () => {
+    const s = await EditorSession.open(browser, { viewport: { width: 390, height: 844 }, touch: true });
+    try {
+      await s.load(await makePdf({ pages: 1 }));
+      const item = await s.addText(0.25, 0.25);
+      const inspector = s.page.getByRole('region', { name: 'Text properties' });
+      await inspector.waitFor();
+
+      const size = await item.locator('.relative').evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+      expect(size).toBeCloseTo(16 * (await s.canvasBox()).width / 595.28, 1);
+
+      await s.page.getByRole('button', { name: 'Fit page' }).tap();
+      await s.page.waitForFunction(() => {
+        const canvas = document.querySelector('canvas.pdf-canvas-container');
+        const bounds = canvas?.getBoundingClientRect();
+        const viewport = canvas?.closest('.overflow-auto')?.getBoundingClientRect();
+        return bounds && viewport && bounds.bottom <= viewport.bottom && bounds.right <= viewport.right;
+      });
+      await s.settle();
+
+      const viewportBottom = await s.canvas().evaluate((element) => element.closest('.overflow-auto')!.getBoundingClientRect().bottom);
+      const dock = await s.page.getByRole('complementary', { name: 'Object properties' }).boundingBox();
+      expect(dock!.y).toBeGreaterThanOrEqual(viewportBottom);
+      expect((await s.canvasBox()).width / 595.28).toBeLessThan(0.5);
+      expectGlued(await layerMatchesCanvas(s));
+
+      await inspector.getByRole('textbox', { name: 'Text', exact: true }).press('Escape');
+      await inspector.waitFor({ state: 'hidden' });
+      expect(await item.evaluate((element) => document.activeElement === element)).toBe(true);
+    } finally {
+      await s.close();
+    }
   });
 
   it('BUG: after "Rotate" the overlay layer has the rotated page size', async () => {

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, GripHorizontal, Layers, PanelLeftClose, RotateCw } from 'lucide-react';
 import { usePdfStore } from '../store/pdfStore';
 import { loadPdfDocument, renderPageToDataUrl } from '../lib/pdf/pdfRender';
 import { useAppTranslations } from '../i18n/TranslationProvider';
@@ -16,22 +17,11 @@ export default function Thumbnails() {
   const { pages, selectedPageId, setSelectedPageId, originalFile, reorderPages } = usePdfStore();
   const [thumbnails, setThumbnails] = useState<ThumbnailData[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
-  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
-  const [isCollapsed, setIsCollapsed] = useState(false);
-
-  // Auto-expand on large screens
-  useEffect(() => {
-    const handleResize = () => {
-      if (window.innerWidth >= 1024) {
-        setIsCollapsed(false);
-      }
-    };
-
-    handleResize(); // Check on mount
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
+  const [draggedPageId, setDraggedPageId] = useState<string | null>(null);
+  const [dropTargetPageId, setDropTargetPageId] = useState<string | null>(null);
+  const [desktopCollapsed, setDesktopCollapsed] = useState(false);
+  const [mobileExpanded, setMobileExpanded] = useState(false);
+  const mobileToggleRef = useRef<HTMLButtonElement>(null);
 
   // Generate thumbnails when PDF is loaded
   useEffect(() => {
@@ -98,31 +88,24 @@ export default function Thumbnails() {
     updateRotatedThumbnails();
   }, [pages.map(p => `${p.id}-${p.rotation}`).join(',')]); // Update when any rotation changes
 
-  const handleDragStart = (index: number) => {
-    setDraggedIndex(index);
-  };
-
-  const handleDragOver = (e: React.DragEvent, index: number) => {
-    e.preventDefault();
-    setDragOverIndex(index);
-  };
-
-  const handleDrop = (e: React.DragEvent, dropIndex: number) => {
-    e.preventDefault();
-    
-    if (draggedIndex === null) return;
-    
-    if (draggedIndex !== dropIndex) {
-      reorderPages(draggedIndex, dropIndex);
-    }
-    
-    setDraggedIndex(null);
-    setDragOverIndex(null);
-  };
-
   const handleDragEnd = () => {
-    setDraggedIndex(null);
-    setDragOverIndex(null);
+    setDraggedPageId(null);
+    setDropTargetPageId(null);
+  };
+
+  const handleDrop = (event: React.DragEvent, pageId: string) => {
+    event.preventDefault();
+    const from = pages.findIndex((page) => page.id === draggedPageId);
+    const to = pages.findIndex((page) => page.id === pageId);
+    if (from !== -1 && to !== -1 && from !== to) reorderPages(from, to);
+    handleDragEnd();
+  };
+
+  const handlePageSelect = (pageId: string) => {
+    setSelectedPageId(pageId);
+    setMobileExpanded(false);
+    const toggle = mobileToggleRef.current;
+    if (toggle?.getClientRects().length) toggle.focus({ preventScroll: true });
   };
 
   const visiblePages = pages.filter((p) => !p.deleted);
@@ -131,160 +114,120 @@ export default function Thumbnails() {
     return null;
   }
 
-  return (
-    <>
-      {/* Mobile Toggle Button - Only visible on small screens when collapsed */}
-      {isCollapsed && (
-        <button
-          onClick={() => setIsCollapsed(false)}
-          className="lg:hidden fixed top-24 left-2 z-40 bg-surface-800/90 backdrop-blur-sm border border-surface-700/50 rounded-lg p-2.5 shadow-lg hover:bg-surface-700/90 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
-          aria-label={tr('editor.thumbnails.showPages', 'Show pages')}
-        >
-          <svg className="w-5 h-5 text-surface-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-          </svg>
-        </button>
-      )}
+  const pagesLabel = tr('editor.thumbnails.pages', 'Pages');
+  const desktopToggleLabel = desktopCollapsed
+    ? tr('editor.thumbnails.showPages', 'Show pages')
+    : tr('editor.thumbnails.closeSidebar', 'Close pages sidebar');
 
-      {/* Sidebar */}
-      <div className={`
-        glass border-r border-surface-700/50 flex flex-col
-        w-64 sm:w-72 lg:w-72
-        fixed lg:static
-        top-0 left-0 h-full lg:h-auto
-        z-30 lg:z-auto
-        transform transition-transform duration-300 ease-in-out
-        ${isCollapsed ? '-translate-x-full lg:translate-x-0' : 'translate-x-0'}
-      `}>
-        {/* Header */}
-        <div className="px-4 py-3 border-b border-surface-700/50 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-surface-200 flex items-center gap-2">
-            <svg className="w-4 h-4 text-surface-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-            </svg>
-            {tr('editor.thumbnails.pages', 'Pages')}
-          </h2>
-          <div className="flex items-center gap-2">
-            <span className="badge-primary">{visiblePages.length}</span>
-            {/* Close button for mobile */}
-            <button
-              onClick={() => setIsCollapsed(true)}
-              className="lg:hidden p-1 rounded hover:bg-surface-700/50 transition-colors"
-              aria-label={tr('editor.thumbnails.closeSidebar', 'Close pages sidebar')}
-            >
-              <svg className="w-4 h-4 text-surface-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-        </div>
-      
-      {/* Thumbnails List */}
-      <div className="flex-1 overflow-y-auto p-3">
-        {isLoading ? (
-          <div className="flex flex-col items-center justify-center py-12 gap-3">
-            <div className="spinner-lg text-primary-400" />
-            <p className="text-sm text-surface-400">{tr('editor.thumbnails.loading', 'Loading thumbnails...')}</p>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {visiblePages.map((page, index) => {
-              const thumbnail = thumbnails.find((t) => t.pageId === page.id);
-              const isSelected = page.id === selectedPageId;
-              const isDragging = draggedIndex === index;
-              const isDropTarget = dragOverIndex === index;
-              
-              return (
-                <div
-                  key={page.id}
+  return (
+    <aside
+      aria-label={pagesLabel}
+      className={`flex w-full min-w-0 shrink-0 flex-col border-b border-surface-700/50 bg-surface-900/80 lg:min-h-0 lg:border-b-0 lg:border-r ${desktopCollapsed ? 'lg:w-12' : 'lg:w-[152px]'}`}
+    >
+      <button
+        ref={mobileToggleRef}
+        type="button"
+        aria-expanded={mobileExpanded}
+        aria-controls="editor-page-thumbnails"
+        onClick={() => setMobileExpanded(!mobileExpanded)}
+        className="flex min-h-11 items-center gap-2 px-3 text-sm font-medium text-surface-200 hover:bg-surface-800 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-400 lg:hidden"
+      >
+        <Layers size={16} aria-hidden="true" />
+        {pagesLabel}
+        <span className="badge-primary" aria-hidden="true">{visiblePages.length}</span>
+        <ChevronDown size={16} className={`ml-auto text-surface-400 ${mobileExpanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+
+      <button
+        type="button"
+        aria-label={desktopToggleLabel}
+        title={desktopToggleLabel}
+        aria-expanded={!desktopCollapsed}
+        aria-controls="editor-page-thumbnails"
+        onClick={() => setDesktopCollapsed(!desktopCollapsed)}
+        className={`hidden min-h-11 shrink-0 items-center gap-2 border-b border-surface-700/50 px-2.5 text-sm font-medium text-surface-200 hover:bg-surface-800 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-400 lg:flex ${desktopCollapsed ? 'justify-center' : ''}`}
+      >
+        <Layers size={16} className="shrink-0" aria-hidden="true" />
+        {!desktopCollapsed && (
+          <>
+            <span className="min-w-0 truncate">{pagesLabel}</span>
+            <span className="badge-primary" aria-hidden="true">{visiblePages.length}</span>
+            <PanelLeftClose size={14} className="ml-auto shrink-0 text-surface-400" aria-hidden="true" />
+          </>
+        )}
+      </button>
+
+      <div
+        id="editor-page-thumbnails"
+        aria-busy={isLoading}
+        className={`min-h-0 overflow-x-auto px-3 py-2 lg:flex-1 lg:overflow-x-hidden lg:overflow-y-auto ${mobileExpanded ? 'block' : 'hidden'} ${desktopCollapsed ? 'lg:hidden' : 'lg:block'}`}
+      >
+        <ul className="flex gap-2 lg:flex-col">
+          {visiblePages.map((page, index) => {
+            const thumbnail = thumbnails.find((item) => item.pageId === page.id);
+            const isSelected = page.id === selectedPageId;
+            const isDragging = draggedPageId === page.id;
+            const isDropTarget = dropTargetPageId === page.id && !isDragging;
+            const pageLabel = `${tr('editor.thumbnails.page', 'Page')} ${index + 1}`;
+
+            return (
+              <li key={page.id} className="w-24 shrink-0 lg:w-full">
+                <button
+                  type="button"
+                  aria-label={pageLabel}
+                  aria-current={isSelected ? 'page' : undefined}
                   draggable
-                  onDragStart={() => handleDragStart(index)}
-                  onDragOver={(e) => handleDragOver(e, index)}
-                  onDrop={(e) => handleDrop(e, index)}
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', page.id);
+                    setDraggedPageId(page.id);
+                  }}
+                  onDragOver={(event) => {
+                    if (!draggedPageId) return;
+                    event.preventDefault();
+                    setDropTargetPageId(page.id);
+                  }}
+                  onDrop={(event) => handleDrop(event, page.id)}
                   onDragEnd={handleDragEnd}
-                  onClick={() => setSelectedPageId(page.id)}
-                  className={`
-                    thumbnail-item p-2 transition-all duration-200
-                    ${isSelected ? 'thumbnail-selected' : ''}
-                    ${isDragging ? 'opacity-50 scale-95' : ''}
-                    ${isDropTarget && !isDragging ? 'border-primary-400 border-dashed scale-[1.02]' : ''}
-                  `}
+                  onClick={() => handlePageSelect(page.id)}
+                  className={`thumbnail-item w-full p-1.5 text-left focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400 ${isSelected ? 'thumbnail-selected' : ''} ${isDragging ? 'scale-95 opacity-50' : ''} ${isDropTarget ? 'border-dashed border-primary-400' : ''}`}
                 >
-                  {/* Page Number Badge */}
-                  <div className="flex items-center justify-between mb-2">
-                    <span className={`
-                      text-xs font-medium px-2 py-0.5 rounded-md
-                      ${isSelected 
-                        ? 'bg-primary-500/20 text-primary-300' 
-                        : 'bg-surface-700/50 text-surface-400'
-                      }
-                    `}>
-                      {tr('editor.thumbnails.page', 'Page')} {index + 1}
+                  <span className="mb-1 flex items-center justify-between gap-1">
+                    <span className={`min-w-0 truncate text-xs font-medium ${isSelected ? 'text-primary-300' : 'text-surface-300'}`}>
+                      {pageLabel}
                     </span>
-                    
-                    {/* Rotation Badge */}
                     {page.rotation !== 0 && (
-                      <span className="flex items-center gap-1 text-xs text-surface-400 bg-surface-700/50 px-1.5 py-0.5 rounded">
-                        <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                        </svg>
+                      <span className="flex shrink-0 items-center gap-0.5 text-xs text-surface-400">
+                        <RotateCw size={10} aria-hidden="true" />
                         {page.rotation}°
                       </span>
                     )}
-                  </div>
-                  
-                  {/* Thumbnail Image */}
-                  <div className="relative rounded-lg overflow-hidden bg-white shadow-lg">
+                  </span>
+                  <span className="flex h-16 items-center justify-center overflow-hidden rounded bg-surface-700/50 lg:h-24">
                     {thumbnail ? (
                       <img
                         src={thumbnail.dataUrl}
-                        alt={`${tr('editor.thumbnails.page', 'Page')} ${index + 1}`}
-                        className="w-full"
+                        alt={pageLabel}
+                        className="h-full max-w-full object-contain"
                         draggable={false}
                       />
                     ) : (
-                      <div className="w-full aspect-[8.5/11] bg-surface-700 flex items-center justify-center">
-                        <div className="spinner text-primary-400" />
-                      </div>
+                      <span className="spinner text-primary-400" aria-hidden="true" />
                     )}
-                    
-                    {/* Selected Overlay */}
-                    {isSelected && (
-                      <div className="absolute inset-0 bg-primary-500/10 pointer-events-none" />
-                    )}
-                  </div>
-                  
-                  {/* Drag Handle Indicator */}
-                  <div className="flex justify-center mt-2">
-                    <div className="flex gap-0.5">
-                      <span className="w-1 h-1 rounded-full bg-surface-500" />
-                      <span className="w-1 h-1 rounded-full bg-surface-500" />
-                      <span className="w-1 h-1 rounded-full bg-surface-500" />
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-      
-        {/* Footer Hint */}
-        <div className="px-4 py-3 border-t border-surface-700/50">
-          <p className="text-xs text-surface-500 text-center">
-            {tr('editor.thumbnails.reorderHint', 'Drag to reorder pages')}
-          </p>
-        </div>
+                  </span>
+                  <GripHorizontal size={12} className="mx-auto mt-0.5 hidden text-surface-500 lg:block" aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       </div>
 
-      {/* Mobile Overlay - Only visible when sidebar is open on mobile */}
-      {!isCollapsed && (
-        <div
-          className="lg:hidden fixed inset-0 bg-black/50 z-20"
-          onClick={() => setIsCollapsed(true)}
-          aria-hidden="true"
-        />
+      {!desktopCollapsed && (
+        <p className="hidden shrink-0 border-t border-surface-700/50 p-2 text-center text-xs text-surface-400 lg:block">
+          {tr('editor.thumbnails.reorderHint', 'Drag to reorder pages')}
+        </p>
       )}
-    </>
+    </aside>
   );
 }

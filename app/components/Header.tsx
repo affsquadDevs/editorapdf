@@ -101,13 +101,13 @@ export default function Header({ showCloseButton = false, onClose, closeButtonLa
                 <span className="text-surface-300 group-hover:text-surface-100">{closeButtonLabel}</span>
               </button>
             ) : (
-              <Link
+              <a
                 href={withLocale('/edit')}
                 className="btn-primary btn-md hidden sm:flex"
               >
                 <PenSquare size={20} strokeWidth={2} />
                 {t('cta.edit')}
-              </Link>
+              </a>
             )}
           </div>
         </div>

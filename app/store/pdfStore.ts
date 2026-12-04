@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 
+export const MIN_EDITOR_ZOOM = 0.1;
+
 export interface TextOverlay {
   id: string;
   pageId: string;
@@ -68,12 +70,18 @@ type HistoryEntry = {
   timestamp: number;
 };
 
+type ClipboardItem =
+  | { type: 'text'; data: TextOverlay }
+  | { type: 'image'; data: ImageOverlay }
+  | { type: 'shape'; data: ShapeOverlay };
+
 interface PdfState {
   originalFile: File | null;
   originalFileUrl: string | null;
   pages: PdfPage[];
   selectedPageId: string | null;
   zoom: number;
+  zoomMode: 'auto' | 'manual';
   fileName: string;
   fileSize: number;
   isExporting: boolean;
@@ -90,15 +98,15 @@ interface PdfState {
   // Multi-select
   selectedItems: string[]; // IDs of selected overlays/images/shapes
   clipboard: {
-    type: 'text' | 'image' | 'shape';
-    data: any;
+    type: 'multiple';
+    data: ClipboardItem[];
   } | null;
 
   // Actions
   setOriginalFile: (file: File, fileUrl: string) => void;
   setPages: (pages: PdfPage[]) => void;
   setSelectedPageId: (id: string | null) => void;
-  setZoom: (zoom: number) => void;
+  setZoom: (zoom: number, mode?: 'auto' | 'manual') => void;
   reorderPages: (sourceIndex: number, destinationIndex: number) => void;
   deletePage: (pageId: string) => void;
   rotatePage: (pageId: string, degrees: number) => void;
@@ -144,6 +152,7 @@ const initialState = {
   pages: [],
   selectedPageId: null,
   zoom: 1,
+  zoomMode: 'auto' as const,
   fileName: '',
   fileSize: 0,
   isExporting: false,
@@ -157,10 +166,19 @@ const initialState = {
   history: [] as HistoryEntry[],
   historyIndex: -1,
   selectedItems: [] as string[],
-  clipboard: null as any,
+  clipboard: null,
 };
 
-export const usePdfStore = create<PdfState>((set) => ({
+function savePageSnapshot(state: PdfState, pages = state.pages) {
+  const entry: HistoryEntry = {
+    pages: JSON.parse(JSON.stringify(pages)),
+    timestamp: Date.now(),
+  };
+  const history = [...state.history.slice(0, state.historyIndex + 1), entry].slice(-50);
+  return { history, historyIndex: history.length - 1 };
+}
+
+export const usePdfStore = create<PdfState>((set, get) => ({
   ...initialState,
 
   setOriginalFile: (file, fileUrl) =>
@@ -173,33 +191,38 @@ export const usePdfStore = create<PdfState>((set) => ({
 
   setPages: (pages) => set({ pages }),
 
-  setSelectedPageId: (id) => set({ selectedPageId: id }),
+  setSelectedPageId: (id) => set((state) => id === state.selectedPageId ? state : { selectedPageId: id, selectedItems: [] }),
 
-  setZoom: (zoom) => set({ zoom: Math.max(0.5, Math.min(3, zoom)) }),
+  setZoom: (zoom, zoomMode = 'manual') => set({ zoom: Math.max(MIN_EDITOR_ZOOM, Math.min(3, zoom)), zoomMode }),
 
   reorderPages: (sourceIndex, destinationIndex) =>
     set((state) => {
-      const newPages = [...state.pages];
-      const [movedPage] = newPages.splice(sourceIndex, 1);
-      newPages.splice(destinationIndex, 0, movedPage);
-      return { pages: newPages };
+      if (sourceIndex === destinationIndex || !state.pages[sourceIndex] || !state.pages[destinationIndex]) return state;
+      const pages = [...state.pages];
+      const [movedPage] = pages.splice(sourceIndex, 1);
+      pages.splice(destinationIndex, 0, movedPage);
+      return { pages, ...savePageSnapshot(state, pages) };
     }),
 
   deletePage: (pageId) =>
-    set((state) => ({
-      pages: state.pages.map((page) =>
+    set((state) => {
+      if (!state.pages.some((page) => page.id === pageId && !page.deleted)) return state;
+      const pages = state.pages.map((page) =>
         page.id === pageId ? { ...page, deleted: true } : page
-      ),
-    })),
+      );
+      return { pages, ...savePageSnapshot(state, pages) };
+    }),
 
   rotatePage: (pageId, degrees) =>
-    set((state) => ({
-      pages: state.pages.map((page) =>
+    set((state) => {
+      if (degrees % 360 === 0 || !state.pages.some((page) => page.id === pageId)) return state;
+      const pages = state.pages.map((page) =>
         page.id === pageId
           ? { ...page, rotation: (page.rotation + degrees) % 360 }
           : page
-      ),
-    })),
+      );
+      return { pages, ...savePageSnapshot(state, pages) };
+    }),
 
   addTextOverlay: (pageId, overlay) =>
     set((state) => ({
@@ -327,23 +350,7 @@ export const usePdfStore = create<PdfState>((set) => ({
   setIsExporting: (isExporting) => set({ isExporting }),
 
   // History
-  saveHistory: () =>
-    set((state) => {
-      const newEntry: HistoryEntry = {
-        pages: JSON.parse(JSON.stringify(state.pages)),
-        timestamp: Date.now(),
-      };
-      const newHistory = state.history.slice(0, state.historyIndex + 1);
-      newHistory.push(newEntry);
-      // Limit history to 50 entries
-      if (newHistory.length > 50) {
-        newHistory.shift();
-      }
-      return {
-        history: newHistory,
-        historyIndex: newHistory.length - 1,
-      };
-    }),
+  saveHistory: () => set((state) => savePageSnapshot(state)),
 
   undo: () =>
     set((state) => {
@@ -402,7 +409,8 @@ export const usePdfStore = create<PdfState>((set) => ({
 
   deleteSelected: () =>
     set((state) => {
-      const newPages = state.pages.map((page) => ({
+      if (!state.selectedItems.length) return state;
+      const pages = state.pages.map((page) => ({
         ...page,
         overlays: page.overlays.filter((o) => !state.selectedItems.includes(o.id)),
         images: page.images.map((i) =>
@@ -412,8 +420,9 @@ export const usePdfStore = create<PdfState>((set) => ({
       }));
 
       return {
-        pages: newPages,
+        pages,
         selectedItems: [],
+        ...savePageSnapshot(state, pages),
       };
     }),
 
@@ -425,7 +434,7 @@ export const usePdfStore = create<PdfState>((set) => ({
       const currentPage = state.pages.find((p) => p.id === state.selectedPageId);
       if (!currentPage) return state;
 
-      const copiedItems: any[] = [];
+      const copiedItems: ClipboardItem[] = [];
 
       state.selectedItems.forEach((id) => {
         const overlay = currentPage.overlays.find((o) => o.id === id);
@@ -439,54 +448,31 @@ export const usePdfStore = create<PdfState>((set) => ({
 
       return {
         clipboard: {
-          type: 'multiple' as any,
+          type: 'multiple',
           data: copiedItems,
         },
       };
     }),
 
-  pasteClipboard: () =>
-    set((state) => {
-      if (!state.clipboard || !state.selectedPageId) return state;
+  pasteClipboard: () => {
+    const { clipboard, selectedPageId, addTextOverlay, addImageOverlay, addShapeOverlay, saveHistory } = get();
+    if (!clipboard?.data.length || !selectedPageId) return;
 
-      const { addTextOverlay, addImageOverlay, addShapeOverlay } = usePdfStore.getState();
+    for (const item of clipboard.data) {
+      const position = { x: Math.min(1, item.data.x + 0.02), y: Math.min(1, item.data.y + 0.02) };
+      if (item.type === 'text') addTextOverlay(selectedPageId, { ...item.data, ...position });
+      if (item.type === 'image') addImageOverlay(selectedPageId, { ...item.data, ...position });
+      if (item.type === 'shape') addShapeOverlay(selectedPageId, { ...item.data, ...position });
+    }
+    saveHistory();
+  },
 
-      const items = state.clipboard.data;
-      if (Array.isArray(items)) {
-        items.forEach((item: any) => {
-          const offset = 0.02; // Small offset for pasted items
-          if (item.type === 'text') {
-            addTextOverlay(state.selectedPageId!, {
-              ...item.data,
-              x: Math.min(1, item.data.x + offset),
-              y: Math.min(1, item.data.y + offset),
-            });
-          } else if (item.type === 'image') {
-            addImageOverlay(state.selectedPageId!, {
-              ...item.data,
-              x: Math.min(1, item.data.x + offset),
-              y: Math.min(1, item.data.y + offset),
-            });
-          } else if (item.type === 'shape') {
-            addShapeOverlay(state.selectedPageId!, {
-              ...item.data,
-              x: Math.min(1, item.data.x + offset),
-              y: Math.min(1, item.data.y + offset),
-            });
-          }
-        });
-      }
-
-      return state;
-    }),
-
-  duplicateSelected: () =>
-    set((state) => {
-      const { copySelected, pasteClipboard } = usePdfStore.getState();
-      copySelected();
-      pasteClipboard();
-      return state;
-    }),
+  duplicateSelected: () => {
+    const { selectedItems, copySelected, pasteClipboard } = get();
+    if (!selectedItems.length) return;
+    copySelected();
+    pasteClipboard();
+  },
 
   reset: () => set(initialState),
 }));

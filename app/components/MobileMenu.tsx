@@ -160,7 +160,7 @@ export default function MobileMenu() {
 
           {/* CTA Button */}
           <div className="p-4 border-t border-surface-700/50">
-            <Link
+            <a
               href={withLocale('/edit')}
               onClick={closeMenu}
               className="btn-primary btn-md w-full justify-center"
@@ -179,7 +179,7 @@ export default function MobileMenu() {
                 />
               </svg>
               {tr('cta.edit', 'Edit PDF')}
-            </Link>
+            </a>
           </div>
         </div>
       </aside>

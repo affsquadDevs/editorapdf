@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { notFound } from 'next/navigation'
 import Footer from '../components/Footer'
+import SiteFooter from '../components/SiteFooter'
 import { defaultLocale, supportedLocales, type AppLocale, normalizeLocale, isSupportedLocale } from '../../i18n/config'
 import { TranslationProvider } from '../i18n/TranslationProvider'
 import { getMessages } from '../i18n/messages'
@@ -200,7 +201,11 @@ export default function LocaleLayout({
         <div className="fixed inset-0 bg-mesh -z-10" aria-hidden="true" />
         <div className="fixed inset-0 bg-grid opacity-30 -z-10" aria-hidden="true" />
         {children}
-        <Footer locale={locale} />
+        <SiteFooter>
+        <SiteFooter>
+          <Footer locale={locale} />
+        </SiteFooter>
+        </SiteFooter>
       </div>
     </TranslationProvider>
   )

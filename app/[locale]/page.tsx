@@ -159,10 +159,10 @@ export default function Home({ params }: { params: { locale: string } }) {
                     <span className="text-base md:text-lg text-surface-400">{t('hero.subdesc')}</span>
                   </p>
 
-                  <Link href={withLocale('/edit')} className="btn-primary btn-lg inline-flex mb-8">
+                  <a href={withLocale('/edit')} className="btn-primary btn-lg inline-flex mb-8">
                     <PenSquare size={20} aria-hidden="true" />
                     {t('cta.edit')}
-                  </Link>
+                  </a>
 
                   {/* Trust Indicators */}
                   <div className="flex flex-wrap items-center justify-center gap-6 md:gap-8 mb-8 text-sm text-surface-400">

@@ -153,16 +153,19 @@ export default function SiteIndexPage() {
                 </h2>
               </div>
               <ul className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                {MAIN_PAGES.map((page) => (
-                  <li key={page.path}>
-                    <Link
-                      href={page.path === '/' ? `/${defaultLocale}` : `/${defaultLocale}${page.path}`}
-                      className="block px-3 py-2 rounded-lg text-sm text-surface-300 bg-surface-800/40 border border-surface-700/40 hover:border-primary-500/40 hover:text-white hover:bg-surface-800/70 transition-all"
-                    >
-                      {page.label}
-                    </Link>
-                  </li>
-                ))}
+                {MAIN_PAGES.map((page) => {
+                  const PageLink = page.path === '/edit' ? 'a' : Link;
+                  return (
+                    <li key={page.path}>
+                      <PageLink
+                        href={page.path === '/' ? `/${defaultLocale}` : `/${defaultLocale}${page.path}`}
+                        className="block px-3 py-2 rounded-lg text-sm text-surface-300 bg-surface-800/40 border border-surface-700/40 hover:border-primary-500/40 hover:text-white hover:bg-surface-800/70 transition-all"
+                      >
+                        {page.label}
+                      </PageLink>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
 

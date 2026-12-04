@@ -1,9 +1,11 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { usePdfStore } from '../store/pdfStore';
 import ConfirmDialog from './ConfirmDialog';
 import SignaturePad from './SignaturePad';
+import { useAppTranslations } from '../i18n/TranslationProvider';
 import type { TextOverlay, ImageOverlay, ShapeOverlay } from '../store/pdfStore';
 
 interface Props {
@@ -11,6 +13,7 @@ interface Props {
   pageWidth: number;
   pageHeight: number;
   zoom: number;
+  inspectorHost: HTMLDivElement | null;
 }
 
 // Available fonts
@@ -28,7 +31,66 @@ const FONT_OPTIONS = [
   { value: 'Impact', label: 'Impact' },
 ];
 
-export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zoom }: Props) {
+function OverlayInspector({ host, label, onClose, onDelete, onEdit, onCommit, children }: {
+  host: HTMLDivElement | null;
+  label: string;
+  onClose: () => void;
+  onDelete: () => void;
+  onEdit: () => void;
+  onCommit: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useAppTranslations();
+  if (!host) return null;
+
+  return createPortal(
+    <section
+      aria-label={label}
+      tabIndex={-1}
+      className="edit-panel min-w-0 border-t border-surface-700/70 lg:border-t-0"
+      onClick={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => event.stopPropagation()}
+      onMouseDown={(event) => event.stopPropagation()}
+      onTouchStart={(event) => event.stopPropagation()}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) onCommit();
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        event.stopPropagation();
+        onClose();
+      }}
+    >
+      <header className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-surface-700/70 bg-surface-900 px-3 py-2 sm:px-4">
+        <h2 className="text-sm font-semibold text-surface-100">{label}</h2>
+        <button type="button" className="btn btn-sm btn-secondary shrink-0" onClick={onClose}>
+          {t('editor.inspector.done')}
+        </button>
+      </header>
+      <div className="space-y-3 p-3 sm:p-4">
+        <div
+          className="space-y-3"
+          onChange={onEdit}
+          onClick={(event) => {
+            if (event.target instanceof Element && event.target.closest('button')) onEdit();
+          }}
+        >
+          {children}
+        </div>
+        <div className="border-t border-surface-700/70 pt-3">
+          <button type="button" className="btn btn-sm btn-danger" onClick={onDelete}>
+            {t('editor.toolbar.delete')}
+          </button>
+        </div>
+      </div>
+    </section>,
+    host,
+  );
+}
+
+export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zoom, inspectorHost }: Props) {
+  const { t } = useAppTranslations();
+  const tr = (key: string, fallback: string) => (t(key) === key ? fallback : t(key));
   const {
     pages,
     editMode,
@@ -50,9 +112,8 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
     clearSelection,
   } = usePdfStore();
 
-  const [editingOverlayId, setEditingOverlayId] = useState<string | null>(null);
-  const [editingImageId, setEditingImageId] = useState<string | null>(null);
-  const [editingShapeId, setEditingShapeId] = useState<string | null>(null);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [displayWidth, setDisplayWidth] = useState(0);
   const [draggingItemId, setDraggingItemId] = useState<string | null>(null);
   const [resizingItemId, setResizingItemId] = useState<string | null>(null);
   const [resizeDirection, setResizeDirection] = useState<'top' | 'bottom' | 'left' | 'right' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | null>(null);
@@ -191,6 +252,61 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
 
   const layerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const pendingInspectorEdit = useRef(false);
+  const dragStart = useRef({ x: 0, y: 0, moved: false });
+
+  useEffect(() => {
+    const layer = layerRef.current;
+    if (!layer) return;
+    const observer = new ResizeObserver(([entry]) => setDisplayWidth(entry.contentRect.width));
+    observer.observe(layer);
+    return () => observer.disconnect();
+  }, []);
+
+  const displayScale = displayWidth > 0 && pageWidth > 0 ? displayWidth / pageWidth : zoom;
+  const activeEditorId = editingItemId && selectedItems.includes(editingItemId) ? editingItemId : null;
+
+  const markInspectorEdit = () => { pendingInspectorEdit.current = true; };
+  const commitInspectorEdit = useCallback(() => {
+    if (!pendingInspectorEdit.current) return;
+    pendingInspectorEdit.current = false;
+    if (usePdfStore.getState().pages.length) saveHistory();
+  }, [saveHistory]);
+
+  useEffect(() => {
+    if (editMode !== 'none') setEditingItemId(null);
+  }, [editMode]);
+
+  useEffect(() => {
+    if (!activeEditorId) commitInspectorEdit();
+  }, [activeEditorId, commitInspectorEdit]);
+
+  useEffect(() => commitInspectorEdit, [commitInspectorEdit]);
+
+  const openInspector = (itemId: string, focusText = false) => {
+    if (editingItemId !== itemId) commitInspectorEdit();
+    selectItem(itemId);
+    setEditingItemId(itemId);
+    if (focusText) {
+      requestAnimationFrame(() => {
+        const panel = inspectorHost?.querySelector<HTMLElement>('.edit-panel');
+        (panel?.querySelector('textarea') ?? panel)?.focus({ preventScroll: true });
+      });
+    }
+  };
+
+  const closeInspector = () => {
+    commitInspectorEdit();
+    setEditingItemId(null);
+    if (!activeEditorId) return;
+    layerRef.current?.querySelector<HTMLElement>(`[data-overlay-id="${CSS.escape(activeEditorId)}"]`)?.focus({ preventScroll: true });
+  };
+
+  const handleInspectorKey = (event: React.KeyboardEvent, itemId: string) => {
+    if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    openInspector(itemId, true);
+  };
 
   const page = pages.find((p) => p.id === pageId);
   const overlays = page?.overlays || [];
@@ -206,18 +322,9 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
     // Don't add new items if clicking on existing overlay items or edit panel
     if (target.closest('.overlay-item') || target.closest('.edit-panel')) return;
 
-    // Якщо панель редагування зображення відкрита, не додаємо нове зображення
-    // Користувач повинен спочатку закрити панель (клікнути на порожнє місце або кнопку Done)
-    if (editingImageId) {
-      if (editMode === 'image') {
-        // В режимі додавання зображення - закриваємо панель, але не додаємо нове
-        setEditingImageId(null);
-        return;
-      } else {
-        // В інших режимах - просто закриваємо панель
-        setEditingImageId(null);
-      }
-    }
+    commitInspectorEdit();
+    setEditingItemId(null);
+    clearSelection();
 
     const rect = layerRef.current?.getBoundingClientRect();
     if (!rect) return;
@@ -261,18 +368,10 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
         boxWidth,
         boxHeight,
       });
-      saveHistory(); // Save state after adding text
-      
-      // Автоматично перемикаємося в режим Select після додавання тексту
+      saveHistory();
       setEditMode('none');
-      
-      // Автоматично перемикаємося в режим Select після додавання тексту
-      setTimeout(() => {
-        const { setEditMode } = usePdfStore.getState();
-        setEditMode('none');
-      }, 0);
-      // Після додавання тексту автоматично переходимо в режим вибору
-      setEditMode('none');
+      const newOverlay = usePdfStore.getState().pages.find((p) => p.id === pageId)?.overlays.at(-1);
+      if (newOverlay) openInspector(newOverlay.id, window.matchMedia('(pointer: fine)').matches);
     } else if (editMode === 'image') {
       // Відкриваємо діалог вибору файлу для додавання нового зображення
       fileInputRef.current?.click();
@@ -409,6 +508,7 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
     const currentY = itemY * rect.height;
 
     setDraggingItemId(itemId);
+    dragStart.current = { x: e.clientX, y: e.clientY, moved: false };
     setDragOffset({
       x: e.clientX - currentX,
       y: e.clientY - currentY,
@@ -441,6 +541,7 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
     const currentY = itemY * rect.height;
 
     setDraggingItemId(itemId);
+    dragStart.current = { x: touch.clientX, y: touch.clientY, moved: false };
     setDragOffset({
       x: touch.clientX - currentX,
       y: touch.clientY - currentY,
@@ -576,8 +677,11 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
     if (!draggingItemId) return;
 
     const handleMove = (clientX: number, clientY: number) => {
+      const start = dragStart.current;
+      if (!start.moved && Math.hypot(clientX - start.x, clientY - start.y) < 3) return;
       const rect = layerRef.current?.getBoundingClientRect();
       if (!rect) return;
+      start.moved = true;
 
       const x = Math.max(0, Math.min(1, (clientX - dragOffset.x) / rect.width));
       const y = Math.max(0, Math.min(1, (clientY - dragOffset.y) / rect.height));
@@ -604,7 +708,7 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
 
     const handleEnd = () => {
       setDraggingItemId(null);
-      saveHistory(); // Save state after drag
+      if (dragStart.current.moved) saveHistory();
     };
 
     document.addEventListener('mousemove', handleMouseMove);
@@ -618,7 +722,7 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
       document.removeEventListener('touchmove', handleTouchMove);
       document.removeEventListener('touchend', handleEnd);
     };
-  }, [draggingItemId, dragOffset, updateTextOverlay, updateImageOverlay, updateShapeOverlay]);
+  }, [draggingItemId, dragOffset, updateTextOverlay, updateImageOverlay, updateShapeOverlay, saveHistory]);
 
   // Resizing effect - змінюємо boxWidth/boxHeight для тексту або width/height для зображень
   // Простір додається з тієї сторони, за яку тягнемо
@@ -649,7 +753,7 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
           const fontSize = overlay.fontSize || 16;
           const { widthPx, heightPx } = measureTextBox(
             overlay.text || '',
-            fontSize * zoom,
+            fontSize * displayScale,
             fontFamily,
             fontWeight,
             fontStyle
@@ -756,7 +860,7 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
       document.removeEventListener('touchmove', handleTouchMove);
       document.removeEventListener('touchend', handleEnd);
     };
-  }, [resizingItemId, resizeDirection, resizeStart, updateTextOverlay, updateImageOverlay, updateShapeOverlay, overlays, zoom]);
+  }, [resizingItemId, resizeDirection, resizeStart, updateTextOverlay, updateImageOverlay, updateShapeOverlay, overlays, displayScale]);
 
   // Handle signature save
   const handleSignatureSave = (dataUrl: string) => {
@@ -794,22 +898,24 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
 
   const confirmDelete = () => {
     if (!deleteConfirm.itemId) return;
+    commitInspectorEdit();
 
     if (deleteConfirm.itemType === 'text') {
       deleteTextOverlay(deleteConfirm.itemId);
-      setEditingOverlayId(null);
     } else if (deleteConfirm.itemType === 'image') {
       deleteImageOverlay(deleteConfirm.itemId);
     } else if (deleteConfirm.itemType === 'shape') {
       deleteShapeOverlay(deleteConfirm.itemId);
     }
 
+    if (editingItemId === deleteConfirm.itemId) setEditingItemId(null);
+
     setDeleteConfirm({ isOpen: false, itemId: null, itemType: 'text' });
     saveHistory(); // Save state after delete
   };
 
   return (
-    <div className="absolute top-0 left-0 w-full">
+    <div className="absolute inset-0">
       <input
         ref={fileInputRef}
         type="file"
@@ -832,16 +938,12 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
           ${editMode === 'shape' ? 'cursor-crosshair' : ''}
           ${editMode === 'signature' ? 'cursor-crosshair' : ''}
         `}
-        style={{
-          width: `${pageWidth * zoom}px`,
-          height: `${pageHeight * zoom}px`,
-        }}
       >
         {/* Render Text Overlays */}
         {overlays.map((overlay) => {
           if (overlay.hidden) return null;
           
-          const isEditing = editingOverlayId === overlay.id;
+          const isEditing = activeEditorId === overlay.id;
           const isDragging = draggingItemId === overlay.id;
           const isResizing = resizingItemId === overlay.id;
           
@@ -851,12 +953,17 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
           return (
             <div
               key={overlay.id}
+              role="group"
+              tabIndex={0}
+              aria-label={tr('editor.inspector.text', 'Text properties')}
+              data-overlay-id={overlay.id}
+              onKeyDown={(e) => handleInspectorKey(e, overlay.id)}
               className={`
                 overlay-item group absolute
                 ${isDragging ? 'opacity-70 cursor-grabbing' : 'cursor-move'}
                 ${isEditing ? 'z-10' : 'z-0'}
                 ring-2 ring-transparent
-                ${isEditing ? 'ring-blue-500' : 'group-hover:ring-blue-500'}
+                ${isEditing ? 'ring-blue-500' : 'hover:ring-blue-500 focus-visible:ring-blue-500'}
               `}
               style={{
                 left: `${overlay.x * 100}%`,
@@ -869,19 +976,14 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
               onClick={(e) => {
                 e.stopPropagation();
                 const target = e.target as HTMLElement;
-                if (target.closest('.edit-panel') || target.closest('.resize-handle')) return;
-                // В режимі Select (none) - не відкриваємо панель редагування автоматично
-                // Тільки в режимі Text або подвійний клік відкриває панель
-                if (editMode === 'text') {
-                  setEditingOverlayId(isEditing ? null : overlay.id);
-                }
+                if (dragStart.current.moved || e.ctrlKey || e.metaKey || target.closest('.resize-handle')) return;
+                if (editMode === 'none' || editMode === 'text') openInspector(overlay.id, editMode === 'text');
               }}
               onDoubleClick={(e) => {
                 e.stopPropagation();
                 const target = e.target as HTMLElement;
-                if (target.closest('.edit-panel') || target.closest('.resize-handle')) return;
-                // Подвійний клік завжди відкриває панель редагування
-                setEditingOverlayId(isEditing ? null : overlay.id);
+                if (target.closest('.resize-handle')) return;
+                openInspector(overlay.id, true);
               }}
             >
               {/* White Box Background - рівно по тексту + 2px padding */}
@@ -889,9 +991,7 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
                 <div
                   className="absolute inset-0"
                   style={{
-                    backgroundColor: isEditing && editingOverlayId === overlay.id
-                      ? 'rgba(255, 255, 0, 0.4)' // Напівпрозорий жовтий під час редагування (як маркер)
-                      : overlay.backgroundColor,
+                    backgroundColor: overlay.backgroundColor,
                   }}
                 />
               )}
@@ -903,7 +1003,7 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
                   // Padding пропорційний до fontSize, а не до zoom, щоб відповідати прев'ю
                   // paddingTop/Left = fontSize * 0.125 (2px при fontSize=16)
                   // paddingBottom/Right = fontSize * 0.25 (4px при fontSize=16)
-                  padding: `${overlay.fontSize * 0.125 * zoom}px ${overlay.fontSize * 0.25 * zoom}px ${overlay.fontSize * 0.25 * zoom}px ${overlay.fontSize * 0.125 * zoom}px`,
+                  padding: `${overlay.fontSize * 0.125 * displayScale}px ${overlay.fontSize * 0.25 * displayScale}px ${overlay.fontSize * 0.25 * displayScale}px ${overlay.fontSize * 0.125 * displayScale}px`,
                   alignItems: 'center',
                   justifyContent:
                     (overlay.textAlign || 'left') === 'center'
@@ -911,7 +1011,7 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
                       : (overlay.textAlign || 'left') === 'right'
                         ? 'flex-end'
                         : 'flex-start',
-                  fontSize: `${overlay.fontSize * zoom}px`,
+                  fontSize: `${overlay.fontSize * displayScale}px`,
                   lineHeight: '1',
                   color: overlay.color,
                   fontFamily: getFontFamilyCSS(overlay.fontFamily || 'Helvetica'),
@@ -993,149 +1093,142 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
 
               {/* Edit Panel */}
               {isEditing && (
-                <div className="edit-panel absolute top-full left-0 mt-3 bg-surface-800/95 backdrop-blur-xl rounded-2xl shadow-2xl p-5 min-w-[380px] z-[15] border border-surface-600/50 animate-fade-in-down">
-                  <div className="space-y-4">
-                    {/* Text Input */}
-                    <div>
-                      <label className="block text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">Text</label>
-                      <textarea
-                        value={overlay.text}
-                        onChange={(e) => updateTextOverlayWithAutoFit(overlay, { text: e.target.value })}
-                        className="w-full px-4 py-3 bg-surface-700/50 border border-surface-600 rounded-xl text-sm text-surface-100 placeholder:text-surface-500 resize-none focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
-                        rows={3}
-                        autoFocus
-                        placeholder="Enter text..."
+                <OverlayInspector
+                  host={inspectorHost}
+                  label={tr('editor.inspector.text', 'Text properties')}
+                  onClose={closeInspector}
+                  onDelete={() => handleDeleteClick(overlay.id, 'text')}
+                  onEdit={markInspectorEdit}
+                  onCommit={commitInspectorEdit}
+                >
+                  {/* Text Input */}
+                  <div>
+                    <label className="block text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">{t('editor.editToolbar.text')}</label>
+                    <textarea
+                      aria-label={t('editor.editToolbar.text')}
+                      value={overlay.text}
+                      onChange={(e) => updateTextOverlayWithAutoFit(overlay, { text: e.target.value })}
+                      className="w-full px-4 py-3 bg-surface-700/50 border border-surface-600 rounded-xl text-sm text-surface-100 placeholder:text-surface-500 resize-none focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
+                      rows={3}
+                      placeholder={t('editor.inspector.placeholder')}
+                    />
+                  </div>
+
+                  {/* Font Family */}
+                  <div>
+                    <label className="block text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">{t('editor.inspector.font')}</label>
+                    <div className="relative">
+                      <select
+                        aria-label={t('editor.inspector.font')}
+                        value={overlay.fontFamily || 'Helvetica'}
+                        onChange={(e) => updateTextOverlayWithAutoFit(overlay, { fontFamily: e.target.value })}
+                        className="w-full px-4 py-3 bg-surface-700/50 border border-surface-600 rounded-xl text-sm text-surface-100 appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
+                      >
+                        {FONT_OPTIONS.map((font) => (
+                          <option key={font.value} value={font.value} className="bg-surface-800 text-surface-100">
+                            {font.label}
+                          </option>
+                        ))}
+                      </select>
+                      <svg className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-surface-400 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                      </svg>
+                    </div>
+                  </div>
+
+                  {/* Font Size & Style */}
+                  <div className="flex gap-3">
+                    <div className="min-w-0 flex-1">
+                      <label className="block text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">{t('editor.inspector.size')}</label>
+                      <input
+                        type="number"
+                        aria-label={t('editor.inspector.size')}
+                        value={overlay.fontSize}
+                        onChange={(e) =>
+                          updateTextOverlayWithAutoFit(overlay, { fontSize: parseInt(e.target.value) || 16 })
+                        }
+                        min="8"
+                        max="72"
+                        className="w-full px-4 py-3 bg-surface-700/50 border border-surface-600 rounded-xl text-sm text-surface-100 focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
                       />
                     </div>
 
-                    {/* Font Family */}
-                    <div>
-                      <label className="block text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">Font</label>
-                      <div className="relative">
-                        <select
-                          value={overlay.fontFamily || 'Helvetica'}
-                          onChange={(e) => updateTextOverlayWithAutoFit(overlay, { fontFamily: e.target.value })}
-                          className="w-full px-4 py-3 bg-surface-700/50 border border-surface-600 rounded-xl text-sm text-surface-100 appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
-                        >
-                          {FONT_OPTIONS.map((font) => (
-                            <option key={font.value} value={font.value} className="bg-surface-800 text-surface-100">
-                              {font.label}
-                            </option>
-                          ))}
-                        </select>
-                        <svg className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-surface-400 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
-                        </svg>
-                      </div>
-                    </div>
-
-                    {/* Font Size & Style */}
-                    <div className="flex gap-3">
-                      <div className="flex-1">
-                        <label className="block text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">Size</label>
-                        <input
-                          type="number"
-                          value={overlay.fontSize}
-                          onChange={(e) =>
-                            updateTextOverlayWithAutoFit(overlay, { fontSize: parseInt(e.target.value) || 16 })
-                          }
-                          min="8"
-                          max="72"
-                          className="w-full px-4 py-3 bg-surface-700/50 border border-surface-600 rounded-xl text-sm text-surface-100 focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
-                        />
-                      </div>
-
-                      <div className="flex gap-2 items-end">
-                        <button
-                          onClick={() =>
-                            updateTextOverlayWithAutoFit(overlay, {
-                              fontWeight: overlay.fontWeight === 'bold' ? 'normal' : 'bold',
-                            })
-                          }
-                          className={`w-11 h-11 rounded-xl text-sm font-bold transition-all ${
-                            overlay.fontWeight === 'bold' 
-                              ? 'bg-primary-500 text-white shadow-lg shadow-primary-500/25' 
-                              : 'bg-surface-700/50 text-surface-300 border border-surface-600 hover:border-surface-500'
-                          }`}
-                          title="Bold"
-                        >
-                          B
-                        </button>
-                        <button
-                          onClick={() =>
-                            updateTextOverlayWithAutoFit(overlay, {
-                              fontStyle: overlay.fontStyle === 'italic' ? 'normal' : 'italic',
-                            })
-                          }
-                          className={`w-11 h-11 rounded-xl text-sm italic transition-all ${
-                            overlay.fontStyle === 'italic' 
-                              ? 'bg-primary-500 text-white shadow-lg shadow-primary-500/25' 
-                              : 'bg-surface-700/50 text-surface-300 border border-surface-600 hover:border-surface-500'
-                          }`}
-                          title="Italic"
-                        >
-                          I
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Color */}
-                    <div>
-                      <label className="block text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">Text Color</label>
-                      <div className="relative">
-                        <input
-                          type="color"
-                          value={overlay.color}
-                          onChange={(e) => updateTextOverlay(overlay.id, { color: e.target.value })}
-                          className="w-full h-12 bg-surface-700/50 border border-surface-600 rounded-xl cursor-pointer appearance-none focus:outline-none focus:ring-2 focus:ring-primary-500/50 transition-all [&::-webkit-color-swatch-wrapper]:p-1.5 [&::-webkit-color-swatch]:rounded-lg [&::-webkit-color-swatch]:border-0"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Background Color */}
-                    <div>
-                      <label className="block text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">Background</label>
-                      <div className="flex gap-3">
-                        <div className="flex-1 relative">
-                          <input
-                            type="color"
-                            value={overlay.backgroundColor || '#ffffff'}
-                            onChange={(e) => updateTextOverlay(overlay.id, { backgroundColor: e.target.value })}
-                            className="w-full h-12 bg-surface-700/50 border border-surface-600 rounded-xl cursor-pointer appearance-none focus:outline-none focus:ring-2 focus:ring-primary-500/50 transition-all [&::-webkit-color-swatch-wrapper]:p-1.5 [&::-webkit-color-swatch]:rounded-lg [&::-webkit-color-swatch]:border-0"
-                          />
-                        </div>
-                        <button
-                          onClick={() => updateTextOverlay(overlay.id, {
-                            backgroundColor: overlay.backgroundColor ? undefined : '#ffffff'
-                          })}
-                          className={`px-4 py-3 rounded-xl text-sm font-medium transition-all ${
-                            overlay.backgroundColor 
-                              ? 'bg-error-500/20 text-error-400 border border-error-500/30 hover:bg-error-500/30' 
-                              : 'bg-surface-700/50 text-surface-300 border border-surface-600 hover:border-surface-500'
-                          }`}
-                        >
-                          {overlay.backgroundColor ? 'Remove' : 'Add'}
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex gap-3 pt-4 border-t border-surface-600/50">
+                    <div className="flex gap-2 items-end">
                       <button
-                        onClick={() => handleDeleteClick(overlay.id, 'text')}
-                        className="px-5 py-2.5 bg-error-500/20 text-error-400 rounded-xl text-sm font-medium border border-error-500/30 hover:bg-error-500/30 transition-all"
+                        onClick={() =>
+                          updateTextOverlayWithAutoFit(overlay, {
+                            fontWeight: overlay.fontWeight === 'bold' ? 'normal' : 'bold',
+                          })
+                        }
+                        className={`w-11 h-11 rounded-xl text-sm font-bold transition-all ${
+                          overlay.fontWeight === 'bold'
+                            ? 'bg-primary-500 text-white shadow-lg shadow-primary-500/25'
+                            : 'bg-surface-700/50 text-surface-300 border border-surface-600 hover:border-surface-500'
+                        }`}
+                        title={t('editor.inspector.bold')}
                       >
-                        Delete
+                        B
                       </button>
                       <button
-                        onClick={() => setEditingOverlayId(null)}
-                        className="flex-1 px-5 py-2.5 bg-surface-600 text-surface-100 rounded-xl text-sm font-medium hover:bg-surface-500 transition-all"
+                        onClick={() =>
+                          updateTextOverlayWithAutoFit(overlay, {
+                            fontStyle: overlay.fontStyle === 'italic' ? 'normal' : 'italic',
+                          })
+                        }
+                        className={`w-11 h-11 rounded-xl text-sm italic transition-all ${
+                          overlay.fontStyle === 'italic'
+                            ? 'bg-primary-500 text-white shadow-lg shadow-primary-500/25'
+                            : 'bg-surface-700/50 text-surface-300 border border-surface-600 hover:border-surface-500'
+                        }`}
+                        title={t('editor.inspector.italic')}
                       >
-                        Done
+                        I
                       </button>
                     </div>
                   </div>
-                </div>
+
+                  {/* Color */}
+                  <div>
+                    <label className="block text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">{t('editor.inspector.textColor')}</label>
+                    <div className="relative">
+                      <input
+                        type="color"
+                        aria-label={t('editor.inspector.textColor')}
+                        value={overlay.color}
+                        onChange={(e) => updateTextOverlay(overlay.id, { color: e.target.value })}
+                        className="w-full h-12 bg-surface-700/50 border border-surface-600 rounded-xl cursor-pointer appearance-none focus:outline-none focus:ring-2 focus:ring-primary-500/50 transition-all [&::-webkit-color-swatch-wrapper]:p-1.5 [&::-webkit-color-swatch]:rounded-lg [&::-webkit-color-swatch]:border-0"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Background Color */}
+                  <div>
+                    <label className="block text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">{t('editor.inspector.background')}</label>
+                    <div className="flex gap-3">
+                      <div className="flex-1 relative">
+                        <input
+                          type="color"
+                          aria-label={t('editor.inspector.background')}
+                          value={overlay.backgroundColor || '#ffffff'}
+                          onChange={(e) => updateTextOverlay(overlay.id, { backgroundColor: e.target.value })}
+                          className="w-full h-12 bg-surface-700/50 border border-surface-600 rounded-xl cursor-pointer appearance-none focus:outline-none focus:ring-2 focus:ring-primary-500/50 transition-all [&::-webkit-color-swatch-wrapper]:p-1.5 [&::-webkit-color-swatch]:rounded-lg [&::-webkit-color-swatch]:border-0"
+                        />
+                      </div>
+                      <button
+                        onClick={() => updateTextOverlay(overlay.id, {
+                          backgroundColor: overlay.backgroundColor ? undefined : '#ffffff'
+                        })}
+                        className={`px-4 py-3 rounded-xl text-sm font-medium transition-all ${
+                          overlay.backgroundColor
+                            ? 'bg-error-500/20 text-error-400 border border-error-500/30 hover:bg-error-500/30'
+                            : 'bg-surface-700/50 text-surface-300 border border-surface-600 hover:border-surface-500'
+                        }`}
+                      >
+                        {t(overlay.backgroundColor ? 'editor.inspector.remove' : 'editor.inspector.add')}
+                      </button>
+                    </div>
+                  </div>
+                </OverlayInspector>
               )}
             </div>
           );
@@ -1145,17 +1238,22 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
         {images.map((image) => {
           const isDragging = draggingItemId === image.id;
           const isResizing = resizingItemId === image.id;
-          const isEditing = editingImageId === image.id;
+          const isEditing = activeEditorId === image.id;
           
           return (
             <div
               key={image.id}
+              role="group"
+              tabIndex={0}
+              aria-label={tr('editor.inspector.image', 'Image Settings')}
+              data-overlay-id={image.id}
+              onKeyDown={(e) => handleInspectorKey(e, image.id)}
               className={`
                 overlay-item group absolute
                 ${isDragging ? 'opacity-70 cursor-grabbing' : 'cursor-move'}
                 ${isResizing ? 'z-10' : 'z-0'}
                 ring-2 ring-transparent
-                ${isEditing ? 'ring-blue-500' : 'group-hover:ring-blue-500'}
+                ${isEditing ? 'ring-blue-500' : 'hover:ring-blue-500 focus-visible:ring-blue-500'}
               `}
               style={{
                 left: `${image.x * 100}%`,
@@ -1176,25 +1274,14 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
               onClick={(e) => {
                 e.stopPropagation();
                 const target = e.target as HTMLElement;
-                if (target.closest('.edit-panel') || target.closest('.resize-handle') || target.closest('.settings-button') || target.closest('.delete-button')) return;
-                if (editMode === 'none') {
-                  // Закриваємо інші панелі редагування перед відкриттям нової
-                  if (editingImageId !== image.id) {
-                    setEditingImageId(image.id);
-                  } else {
-                    setEditingImageId(null);
-                  }
-                } else if (editMode === 'image') {
-                  // В режимі додавання зображення закриваємо панель редагування
-                  setEditingImageId(null);
-                }
+                if (dragStart.current.moved || e.ctrlKey || e.metaKey || target.closest('.resize-handle, .settings-button, .delete-button')) return;
+                if (editMode === 'none' || editMode === 'image') openInspector(image.id);
               }}
               onDoubleClick={(e) => {
                 e.stopPropagation();
                 const target = e.target as HTMLElement;
-                if (target.closest('.edit-panel') || target.closest('.resize-handle') || target.closest('.settings-button') || target.closest('.delete-button')) return;
-                // Подвійний клік завжди відкриває/закриває панель редагування
-                setEditingImageId(editingImageId === image.id ? null : image.id);
+                if (target.closest('.resize-handle, .settings-button, .delete-button')) return;
+                openInspector(image.id);
               }}
             >
               <img
@@ -1282,12 +1369,12 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
               <button
                 onClick={(e) => {
                   e.stopPropagation();
-                  setEditingImageId(editingImageId === image.id ? null : image.id);
+                  openInspector(image.id, e.detail === 0);
                 }}
                 className={`settings-button absolute -top-2 -left-2 bg-white/90 text-gray-800 w-8 h-8 rounded-md border border-gray-200 hover:bg-white flex items-center justify-center shadow-sm backdrop-blur z-20 transition-all ${
-                  isEditing ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                  isEditing ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
                 } hover:shadow-md hover:-translate-y-0.5 active:translate-y-0`}
-                title="Settings"
+                title={t('editor.inspector.settings')}
                 style={{ lineHeight: '1' }}
               >
                 <span className="text-base">⚙</span>
@@ -1299,149 +1386,135 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
                   handleDeleteClick(image.id, 'image');
                 }}
                 className={`delete-button absolute -top-2 -right-2 bg-white/90 text-red-600 w-8 h-8 rounded-md border border-gray-200 hover:bg-white flex items-center justify-center shadow-sm backdrop-blur z-20 transition-all ${
-                  isEditing ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                  isEditing ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
                 } hover:shadow-md hover:-translate-y-0.5 active:translate-y-0`}
-                title="Delete"
+                title={t('editor.toolbar.delete')}
               >
                 <span className="text-base">✕</span>
               </button>
 
               {/* Edit Panel */}
-              {editingImageId === image.id && (
-                <div className="edit-panel absolute top-full left-0 mt-3 bg-surface-800/95 backdrop-blur-xl rounded-2xl shadow-2xl p-5 min-w-[340px] z-[15] border border-surface-600/50 animate-fade-in-down">
-                  <div className="space-y-4">
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="w-8 h-8 rounded-lg bg-accent-500/20 flex items-center justify-center">
-                        <svg className="w-4 h-4 text-accent-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
-                        </svg>
-                      </div>
-                      <span className="text-sm font-semibold text-surface-100">Image Settings</span>
-                    </div>
-                    
-                    {/* Width */}
-                    <div>
-                      <label className="flex items-center justify-between text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">
-                        <span>Width</span>
-                        <span className="text-primary-400 font-mono">{(image.width * 100).toFixed(1)}%</span>
-                      </label>
+              {isEditing && (
+                <OverlayInspector
+                  host={inspectorHost}
+                  label={tr('editor.inspector.image', 'Image Settings')}
+                  onClose={closeInspector}
+                  onDelete={() => handleDeleteClick(image.id, 'image')}
+                  onEdit={markInspectorEdit}
+                  onCommit={commitInspectorEdit}
+                >
+                  {/* Width */}
+                  <div>
+                    <label className="flex items-center justify-between text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">
+                      <span>{t('tools.settings.resize.width')}</span>
+                      <span className="text-primary-400 font-mono">{(image.width * 100).toFixed(1)}%</span>
+                    </label>
+                    <input
+                      type="range"
+                      min="0.05"
+                      max="1"
+                      step="0.01"
+                      aria-label={t('tools.settings.resize.width')}
+                      value={image.width}
+                      onChange={(e) => updateImageOverlay(image.id, { width: parseFloat(e.target.value) })}
+                      className="w-full h-2 bg-surface-700 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary-500 [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:shadow-primary-500/30 [&::-webkit-slider-thumb]:cursor-pointer"
+                    />
+                    <input
+                      type="number"
+                      min="5"
+                      max="100"
+                      step="0.1"
+                      aria-label={t('tools.settings.resize.width')}
+                      value={(image.width * 100).toFixed(1)}
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value);
+                        if (!isNaN(val) && val >= 5 && val <= 100) {
+                          updateImageOverlay(image.id, { width: val / 100 });
+                        }
+                      }}
+                      className="w-full mt-2 px-3 py-2 bg-surface-700/50 border border-surface-600 rounded-xl text-sm text-surface-100 font-mono focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
+                    />
+                  </div>
+
+                  {/* Height */}
+                  <div>
+                    <label className="flex items-center justify-between text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">
+                      <span>{t('tools.settings.resize.height')}</span>
+                      <span className="text-primary-400 font-mono">{(image.height * 100).toFixed(1)}%</span>
+                    </label>
+                    <input
+                      type="range"
+                      min="0.05"
+                      max="1"
+                      step="0.01"
+                      aria-label={t('tools.settings.resize.height')}
+                      value={image.height}
+                      onChange={(e) => updateImageOverlay(image.id, { height: parseFloat(e.target.value) })}
+                      className="w-full h-2 bg-surface-700 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary-500 [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:shadow-primary-500/30 [&::-webkit-slider-thumb]:cursor-pointer"
+                    />
+                    <input
+                      type="number"
+                      min="5"
+                      max="100"
+                      step="0.1"
+                      aria-label={t('tools.settings.resize.height')}
+                      value={(image.height * 100).toFixed(1)}
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value);
+                        if (!isNaN(val) && val >= 5 && val <= 100) {
+                          updateImageOverlay(image.id, { height: val / 100 });
+                        }
+                      }}
+                      className="w-full mt-2 px-3 py-2 bg-surface-700/50 border border-surface-600 rounded-xl text-sm text-surface-100 font-mono focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
+                    />
+                  </div>
+
+                  {/* Rotation */}
+                  <div>
+                    <label className="flex items-center justify-between text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">
+                      <span>{t('tools.settings.add-watermark.preview.rotation')}</span>
+                      <span className="text-primary-400 font-mono">{image.rotation || 0}°</span>
+                    </label>
+                    <div className="flex gap-2 items-center">
                       <input
                         type="range"
-                        min="0.05"
-                        max="1"
-                        step="0.01"
-                        value={image.width}
-                        onChange={(e) => updateImageOverlay(image.id, { width: parseFloat(e.target.value) })}
-                        className="w-full h-2 bg-surface-700 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary-500 [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:shadow-primary-500/30 [&::-webkit-slider-thumb]:cursor-pointer"
+                        min="0"
+                        max="360"
+                        step="1"
+                        aria-label={t('tools.settings.add-watermark.preview.rotation')}
+                        value={image.rotation || 0}
+                        onChange={(e) => updateImageOverlay(image.id, { rotation: parseInt(e.target.value) })}
+                        className="min-w-0 flex-1 h-2 bg-surface-700 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary-500 [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:shadow-primary-500/30 [&::-webkit-slider-thumb]:cursor-pointer"
                       />
                       <input
                         type="number"
-                        min="5"
-                        max="100"
-                        step="0.1"
-                        value={(image.width * 100).toFixed(1)}
+                        min="0"
+                        max="360"
+                        step="1"
+                        aria-label={t('tools.settings.add-watermark.preview.rotation')}
+                        value={image.rotation || 0}
                         onChange={(e) => {
-                          const val = parseFloat(e.target.value);
-                          if (!isNaN(val) && val >= 5 && val <= 100) {
-                            updateImageOverlay(image.id, { width: val / 100 });
+                          const val = parseInt(e.target.value);
+                          if (!isNaN(val) && val >= 0 && val <= 360) {
+                            updateImageOverlay(image.id, { rotation: val });
                           }
                         }}
-                        className="w-full mt-2 px-3 py-2 bg-surface-700/50 border border-surface-600 rounded-xl text-sm text-surface-100 font-mono focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
+                        className="w-20 px-3 py-2 bg-surface-700/50 border border-surface-600 rounded-xl text-sm text-surface-100 font-mono focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
                       />
-                    </div>
-
-                    {/* Height */}
-                    <div>
-                      <label className="flex items-center justify-between text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">
-                        <span>Height</span>
-                        <span className="text-primary-400 font-mono">{(image.height * 100).toFixed(1)}%</span>
-                      </label>
-                      <input
-                        type="range"
-                        min="0.05"
-                        max="1"
-                        step="0.01"
-                        value={image.height}
-                        onChange={(e) => updateImageOverlay(image.id, { height: parseFloat(e.target.value) })}
-                        className="w-full h-2 bg-surface-700 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary-500 [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:shadow-primary-500/30 [&::-webkit-slider-thumb]:cursor-pointer"
-                      />
-                      <input
-                        type="number"
-                        min="5"
-                        max="100"
-                        step="0.1"
-                        value={(image.height * 100).toFixed(1)}
-                        onChange={(e) => {
-                          const val = parseFloat(e.target.value);
-                          if (!isNaN(val) && val >= 5 && val <= 100) {
-                            updateImageOverlay(image.id, { height: val / 100 });
-                          }
+                      <button
+                        onClick={() => {
+                          const currentRotation = image.rotation || 0;
+                          const newRotation = (currentRotation + 90) % 360;
+                          updateImageOverlay(image.id, { rotation: newRotation });
                         }}
-                        className="w-full mt-2 px-3 py-2 bg-surface-700/50 border border-surface-600 rounded-xl text-sm text-surface-100 font-mono focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
-                      />
-                    </div>
-
-                    {/* Rotation */}
-                    <div>
-                      <label className="flex items-center justify-between text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">
-                        <span>Rotation</span>
-                        <span className="text-primary-400 font-mono">{image.rotation || 0}°</span>
-                      </label>
-                      <div className="flex gap-2 items-center">
-                        <input
-                          type="range"
-                          min="0"
-                          max="360"
-                          step="1"
-                          value={image.rotation || 0}
-                          onChange={(e) => updateImageOverlay(image.id, { rotation: parseInt(e.target.value) })}
-                          className="flex-1 h-2 bg-surface-700 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary-500 [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:shadow-primary-500/30 [&::-webkit-slider-thumb]:cursor-pointer"
-                        />
-                        <input
-                          type="number"
-                          min="0"
-                          max="360"
-                          step="1"
-                          value={image.rotation || 0}
-                          onChange={(e) => {
-                            const val = parseInt(e.target.value);
-                            if (!isNaN(val) && val >= 0 && val <= 360) {
-                              updateImageOverlay(image.id, { rotation: val });
-                            }
-                          }}
-                          className="w-20 px-3 py-2 bg-surface-700/50 border border-surface-600 rounded-xl text-sm text-surface-100 font-mono focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
-                        />
-                        <button
-                          onClick={() => {
-                            const currentRotation = image.rotation || 0;
-                            const newRotation = (currentRotation + 90) % 360;
-                            updateImageOverlay(image.id, { rotation: newRotation });
-                          }}
-                          className="px-3 py-2 bg-primary-500/20 text-primary-400 border border-primary-500/30 rounded-xl text-sm font-medium hover:bg-primary-500/30 transition-all"
-                          title="Rotate 90°"
-                        >
-                          ↻ 90°
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex gap-3 pt-4 border-t border-surface-600/50">
-                      <button
-                        onClick={() => handleDeleteClick(image.id, 'image')}
-                        className="px-5 py-2.5 bg-error-500/20 text-error-400 rounded-xl text-sm font-medium border border-error-500/30 hover:bg-error-500/30 transition-all"
+                        className="px-3 py-2 bg-primary-500/20 text-primary-400 border border-primary-500/30 rounded-xl text-sm font-medium hover:bg-primary-500/30 transition-all"
+                        title={t('editor.inspector.rotateBy')}
                       >
-                        Delete
-                      </button>
-                      <button
-                        onClick={() => setEditingImageId(null)}
-                        className="flex-1 px-5 py-2.5 bg-surface-600 text-surface-100 rounded-xl text-sm font-medium hover:bg-surface-500 transition-all"
-                      >
-                        Done
+                        ↻ 90°
                       </button>
                     </div>
                   </div>
-                </div>
+                </OverlayInspector>
               )}
             </div>
           );
@@ -1450,7 +1523,7 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
         {/* Render Shapes */}
         {shapes.map((shape) => {
           const isDragging = draggingItemId === shape.id;
-          const isEditing = editingShapeId === shape.id;
+          const isEditing = activeEditorId === shape.id;
           const opacity = shape.opacity !== undefined ? shape.opacity : (shape.type === 'highlight' ? 0.3 : 1);
           const strokeEnabled = shape.type === 'highlight' ? false : shape.strokeEnabled !== false;
           const fillEnabled =
@@ -1465,12 +1538,17 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
           return (
             <div
               key={shape.id}
+              role="group"
+              tabIndex={0}
+              aria-label={tr('editor.inspector.shape', 'Shape Settings')}
+              data-overlay-id={shape.id}
+              onKeyDown={(e) => handleInspectorKey(e, shape.id)}
               className={`
                 overlay-item group absolute
                 ${isDragging ? 'opacity-70 cursor-grabbing' : 'cursor-move'}
                 ${isEditing ? 'z-10' : 'z-0'}
                 ring-2 ring-transparent
-                ${isEditing ? 'ring-blue-500' : 'group-hover:ring-blue-500'}
+                ${isEditing ? 'ring-blue-500' : 'hover:ring-blue-500 focus-visible:ring-blue-500'}
               `}
               style={{
                 left: `${shape.x * 100}%`,
@@ -1493,16 +1571,14 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
               onClick={(e) => {
                 e.stopPropagation();
                 const target = e.target as HTMLElement;
-                if (target.closest('.edit-panel') || target.closest('.resize-handle') || target.closest('.settings-button') || target.closest('.delete-button')) return;
-                if (editMode === 'none') {
-                  setEditingShapeId(editingShapeId === shape.id ? null : shape.id);
-                }
+                if (dragStart.current.moved || e.ctrlKey || e.metaKey || target.closest('.resize-handle, .settings-button, .delete-button')) return;
+                if (editMode === 'none') openInspector(shape.id);
               }}
               onDoubleClick={(e) => {
                 e.stopPropagation();
                 const target = e.target as HTMLElement;
-                if (target.closest('.edit-panel') || target.closest('.resize-handle') || target.closest('.settings-button') || target.closest('.delete-button')) return;
-                setEditingShapeId(editingShapeId === shape.id ? null : shape.id);
+                if (target.closest('.resize-handle, .settings-button, .delete-button')) return;
+                openInspector(shape.id);
               }}
             >
               <svg 
@@ -1640,12 +1716,12 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
               <button
                 onClick={(e) => {
                   e.stopPropagation();
-                  setEditingShapeId(editingShapeId === shape.id ? null : shape.id);
+                  openInspector(shape.id, e.detail === 0);
                 }}
                 className={`settings-button absolute -top-2 -left-2 bg-white/90 text-gray-800 w-8 h-8 rounded-md border border-gray-200 hover:bg-white flex items-center justify-center shadow-sm backdrop-blur z-20 transition-all ${
-                  isEditing ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                  isEditing ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
                 } hover:shadow-md hover:-translate-y-0.5 active:translate-y-0`}
-                title="Settings"
+                title={t('editor.inspector.settings')}
                 style={{ lineHeight: '1' }}
               >
                 <span className="text-base">⚙</span>
@@ -1657,233 +1733,221 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
                   handleDeleteClick(shape.id, 'shape');
                 }}
                 className={`delete-button absolute -top-2 -right-2 bg-white/90 text-red-600 w-8 h-8 rounded-md border border-gray-200 hover:bg-white flex items-center justify-center shadow-sm backdrop-blur z-20 transition-all ${
-                  isEditing ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                  isEditing ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
                 } hover:shadow-md hover:-translate-y-0.5 active:translate-y-0`}
-                title="Delete"
+                title={t('editor.toolbar.delete')}
               >
                 <span className="text-base">✕</span>
               </button>
 
               {/* Edit Panel */}
-              {editingShapeId === shape.id && (
-                <div className="edit-panel absolute top-full left-0 mt-3 bg-surface-800/95 backdrop-blur-xl rounded-2xl shadow-2xl p-5 min-w-[360px] z-[15] border border-surface-600/50 animate-fade-in-down">
-                  <div className="space-y-4">
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="w-8 h-8 rounded-lg bg-primary-500/20 flex items-center justify-center">
-                        <svg className="w-4 h-4 text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M5.25 7.5A2.25 2.25 0 017.5 5.25h9a2.25 2.25 0 012.25 2.25v9a2.25 2.25 0 01-2.25 2.25h-9a2.25 2.25 0 01-2.25-2.25v-9z" />
-                        </svg>
-                      </div>
-                      <span className="text-sm font-semibold text-surface-100">Shape Settings</span>
+              {isEditing && (
+                <OverlayInspector
+                  host={inspectorHost}
+                  label={tr('editor.inspector.shape', 'Shape Settings')}
+                  onClose={closeInspector}
+                  onDelete={() => handleDeleteClick(shape.id, 'shape')}
+                  onEdit={markInspectorEdit}
+                  onCommit={commitInspectorEdit}
+                >
+                  {/* Border Color */}
+                  <div>
+                    <label className="block text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">
+                      {t(shape.type === 'highlight' ? 'tools.settings.add-watermark.preview.color' : 'editor.inspector.borderColor')}
+                    </label>
+                    <div className="flex gap-3 items-center">
+                      <input
+                        type="color"
+                        aria-label={t('editor.inspector.borderColor')}
+                        value={shape.color}
+                        onChange={(e) => updateShapeOverlay(shape.id, { color: e.target.value })}
+                        className="w-14 h-11 bg-surface-700/50 border border-surface-600 rounded-xl cursor-pointer appearance-none focus:outline-none focus:ring-2 focus:ring-primary-500/50 transition-all [&::-webkit-color-swatch-wrapper]:p-1.5 [&::-webkit-color-swatch]:rounded-lg [&::-webkit-color-swatch]:border-0"
+                      />
+                      <input
+                        type="text"
+                        aria-label={t('editor.inspector.borderColor')}
+                        value={shape.color}
+                        onChange={(e) => updateShapeOverlay(shape.id, { color: e.target.value })}
+                        className="min-w-0 flex-1 px-3 py-2.5 bg-surface-700/50 border border-surface-600 rounded-xl text-sm text-surface-100 font-mono focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
+                        placeholder="#000000"
+                      />
                     </div>
-                    
-                    {/* Border Color */}
+                  </div>
+
+                  {/* Outline toggle */}
+                  {shape.type !== 'highlight' && (
+                    <div>
+                      <label className="block text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">{t('editor.editToolbar.outline')}</label>
+                      <button
+                        onClick={() => updateShapeOverlay(shape.id, { strokeEnabled: shape.strokeEnabled === false })}
+                        className={`w-full px-4 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                          shape.strokeEnabled === false
+                            ? 'bg-surface-700/50 text-surface-400 border border-surface-600'
+                            : 'bg-primary-500/20 text-primary-400 border border-primary-500/30'
+                        }`}
+                        title={t(shape.strokeEnabled === false ? 'editor.inspector.enableOutline' : 'editor.inspector.disableOutline')}
+                      >
+                        {t(shape.strokeEnabled === false ? 'editor.inspector.outlineOff' : 'editor.inspector.outlineOn')}
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Fill Color (for rectangle and circle) */}
+                  {(shape.type === 'rectangle' || shape.type === 'circle') && (
                     <div>
                       <label className="block text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">
-                        {shape.type === 'highlight' ? 'Color' : 'Border Color'}
+                        {t('editor.inspector.fill')}
                       </label>
                       <div className="flex gap-3 items-center">
                         <input
                           type="color"
-                          value={shape.color}
-                          onChange={(e) => updateShapeOverlay(shape.id, { color: e.target.value })}
-                          className="w-14 h-11 bg-surface-700/50 border border-surface-600 rounded-xl cursor-pointer appearance-none focus:outline-none focus:ring-2 focus:ring-primary-500/50 transition-all [&::-webkit-color-swatch-wrapper]:p-1.5 [&::-webkit-color-swatch]:rounded-lg [&::-webkit-color-swatch]:border-0"
+                          aria-label={t('editor.inspector.fill')}
+                          value={shape.fillColor || shape.color || '#ffffff'}
+                          onChange={(e) => updateShapeOverlay(shape.id, { fillColor: e.target.value, fillEnabled: true })}
+                          className="w-14 h-11 bg-surface-700/50 border border-surface-600 rounded-xl cursor-pointer appearance-none focus:outline-none focus:ring-2 focus:ring-primary-500/50 transition-all disabled:opacity-50 [&::-webkit-color-swatch-wrapper]:p-1.5 [&::-webkit-color-swatch]:rounded-lg [&::-webkit-color-swatch]:border-0"
+                          disabled={shape.fillEnabled === false}
                         />
                         <input
                           type="text"
-                          value={shape.color}
-                          onChange={(e) => updateShapeOverlay(shape.id, { color: e.target.value })}
-                          className="flex-1 px-3 py-2.5 bg-surface-700/50 border border-surface-600 rounded-xl text-sm text-surface-100 font-mono focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
-                          placeholder="#000000"
+                          aria-label={t('editor.inspector.fill')}
+                          value={shape.fillColor || ''}
+                          onChange={(e) => updateShapeOverlay(shape.id, { fillColor: e.target.value, fillEnabled: true })}
+                          className="min-w-0 flex-1 px-3 py-2.5 bg-surface-700/50 border border-surface-600 rounded-xl text-sm text-surface-100 font-mono focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all disabled:opacity-50"
+                          placeholder="none"
+                          disabled={shape.fillEnabled === false}
                         />
-                      </div>
-                    </div>
-
-                    {/* Outline toggle */}
-                    {shape.type !== 'highlight' && (
-                      <div>
-                        <label className="block text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">Outline</label>
                         <button
-                          onClick={() => updateShapeOverlay(shape.id, { strokeEnabled: shape.strokeEnabled === false })}
-                          className={`w-full px-4 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                            shape.strokeEnabled === false
+                          onClick={() => updateShapeOverlay(shape.id, {
+                            fillEnabled: shape.fillEnabled === false ? true : false,
+                            fillColor:
+                              shape.fillEnabled === false
+                                ? (shape.fillColor || shape.color || '#ffffff')
+                                : shape.fillColor,
+                          })}
+                          className={`px-4 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                            shape.fillEnabled === false
                               ? 'bg-surface-700/50 text-surface-400 border border-surface-600'
                               : 'bg-primary-500/20 text-primary-400 border border-primary-500/30'
                           }`}
-                          title={shape.strokeEnabled === false ? 'Enable outline' : 'Disable outline'}
+                          title={t(shape.fillEnabled === false ? 'editor.inspector.enableFill' : 'editor.inspector.disableFill')}
                         >
-                          {shape.strokeEnabled === false ? 'Outline: OFF' : 'Outline: ON'}
+                          {t(shape.fillEnabled === false ? 'editor.inspector.off' : 'editor.inspector.on')}
                         </button>
                       </div>
-                    )}
+                    </div>
+                  )}
 
-                    {/* Fill Color (for rectangle and circle) */}
-                    {(shape.type === 'rectangle' || shape.type === 'circle') && (
-                      <div>
-                        <label className="block text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">
-                          Fill
-                        </label>
-                        <div className="flex gap-3 items-center">
-                          <input
-                            type="color"
-                            value={shape.fillColor || shape.color || '#ffffff'}
-                            onChange={(e) => updateShapeOverlay(shape.id, { fillColor: e.target.value, fillEnabled: true })}
-                            className="w-14 h-11 bg-surface-700/50 border border-surface-600 rounded-xl cursor-pointer appearance-none focus:outline-none focus:ring-2 focus:ring-primary-500/50 transition-all disabled:opacity-50 [&::-webkit-color-swatch-wrapper]:p-1.5 [&::-webkit-color-swatch]:rounded-lg [&::-webkit-color-swatch]:border-0"
-                            disabled={shape.fillEnabled === false}
-                          />
-                          <input
-                            type="text"
-                            value={shape.fillColor || ''}
-                            onChange={(e) => updateShapeOverlay(shape.id, { fillColor: e.target.value, fillEnabled: true })}
-                            className="flex-1 px-3 py-2.5 bg-surface-700/50 border border-surface-600 rounded-xl text-sm text-surface-100 font-mono focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all disabled:opacity-50"
-                            placeholder="none"
-                            disabled={shape.fillEnabled === false}
-                          />
-                          <button
-                            onClick={() => updateShapeOverlay(shape.id, {
-                              fillEnabled: shape.fillEnabled === false ? true : false,
-                              fillColor:
-                                shape.fillEnabled === false
-                                  ? (shape.fillColor || shape.color || '#ffffff')
-                                  : shape.fillColor,
-                            })}
-                            className={`px-4 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                              shape.fillEnabled === false 
-                                ? 'bg-surface-700/50 text-surface-400 border border-surface-600' 
-                                : 'bg-primary-500/20 text-primary-400 border border-primary-500/30'
-                            }`}
-                            title={shape.fillEnabled === false ? 'Enable fill' : 'Disable fill'}
-                          >
-                            {shape.fillEnabled === false ? 'OFF' : 'ON'}
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Line Width */}
-                    {shape.type !== 'highlight' && (
-                      <div>
-                        <label className="flex items-center justify-between text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">
-                          <span>Line Width</span>
-                          <span className="text-primary-400 font-mono">{shape.lineWidth || 2}px</span>
-                        </label>
-                        <div className="flex gap-3 items-center">
-                          <input
-                            type="range"
-                            min="1"
-                            max="10"
-                            step="0.5"
-                            value={shape.lineWidth || 2}
-                            onChange={(e) => updateShapeOverlay(shape.id, { lineWidth: parseFloat(e.target.value) })}
-                            className="flex-1 h-2 bg-surface-700 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary-500 [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:shadow-primary-500/30 [&::-webkit-slider-thumb]:cursor-pointer"
-                          />
-                          <input
-                            type="number"
-                            min="1"
-                            max="10"
-                            step="0.5"
-                            value={shape.lineWidth || 2}
-                            onChange={(e) => {
-                              const val = parseFloat(e.target.value);
-                              if (!isNaN(val) && val >= 1 && val <= 10) {
-                                updateShapeOverlay(shape.id, { lineWidth: val });
-                              }
-                            }}
-                            className="w-20 px-3 py-2 bg-surface-700/50 border border-surface-600 rounded-xl text-sm text-surface-100 font-mono focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Opacity */}
+                  {/* Line Width */}
+                  {shape.type !== 'highlight' && (
                     <div>
                       <label className="flex items-center justify-between text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">
-                        <span>Opacity</span>
-                        <span className="text-primary-400 font-mono">{Math.round((opacity) * 100)}%</span>
+                        <span>{t('editor.inspector.lineWidth')}</span>
+                        <span className="text-primary-400 font-mono">{shape.lineWidth || 2}px</span>
                       </label>
                       <div className="flex gap-3 items-center">
                         <input
                           type="range"
-                          min="0"
-                          max="1"
-                          step="0.05"
-                          value={opacity}
-                          onChange={(e) => updateShapeOverlay(shape.id, { opacity: parseFloat(e.target.value) })}
-                          className="flex-1 h-2 bg-surface-700 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary-500 [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:shadow-primary-500/30 [&::-webkit-slider-thumb]:cursor-pointer"
+                          min="1"
+                          max="10"
+                          step="0.5"
+                          aria-label={t('editor.inspector.lineWidth')}
+                          value={shape.lineWidth || 2}
+                          onChange={(e) => updateShapeOverlay(shape.id, { lineWidth: parseFloat(e.target.value) })}
+                          className="min-w-0 flex-1 h-2 bg-surface-700 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary-500 [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:shadow-primary-500/30 [&::-webkit-slider-thumb]:cursor-pointer"
                         />
                         <input
                           type="number"
-                          min="0"
-                          max="100"
-                          step="5"
-                          value={Math.round(opacity * 100)}
+                          min="1"
+                          max="10"
+                          step="0.5"
+                          aria-label={t('editor.inspector.lineWidth')}
+                          value={shape.lineWidth || 2}
                           onChange={(e) => {
-                            const val = parseInt(e.target.value);
-                            if (!isNaN(val) && val >= 0 && val <= 100) {
-                              updateShapeOverlay(shape.id, { opacity: val / 100 });
+                            const val = parseFloat(e.target.value);
+                            if (!isNaN(val) && val >= 1 && val <= 10) {
+                              updateShapeOverlay(shape.id, { lineWidth: val });
                             }
                           }}
                           className="w-20 px-3 py-2 bg-surface-700/50 border border-surface-600 rounded-xl text-sm text-surface-100 font-mono focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
                         />
                       </div>
                     </div>
+                  )}
 
-                    {/* Line Style (for lines, arrows, rectangles, circles) */}
-                    {shape.type !== 'highlight' && (
-                      <div>
-                        <label className="block text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">Line Style</label>
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => updateShapeOverlay(shape.id, { dashArray: undefined })}
-                            className={`flex-1 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                              !shape.dashArray 
-                                ? 'bg-primary-500/20 text-primary-400 border border-primary-500/30' 
-                                : 'bg-surface-700/50 text-surface-400 border border-surface-600 hover:border-surface-500'
-                            }`}
-                          >
-                            Solid
-                          </button>
-                          <button
-                            onClick={() => updateShapeOverlay(shape.id, { dashArray: [5, 5] })}
-                            className={`flex-1 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                              shape.dashArray?.join(',') === '5,5' 
-                                ? 'bg-primary-500/20 text-primary-400 border border-primary-500/30' 
-                                : 'bg-surface-700/50 text-surface-400 border border-surface-600 hover:border-surface-500'
-                            }`}
-                          >
-                            Dashed
-                          </button>
-                          <button
-                            onClick={() => updateShapeOverlay(shape.id, { dashArray: [2, 2] })}
-                            className={`flex-1 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                              shape.dashArray?.join(',') === '2,2' 
-                                ? 'bg-primary-500/20 text-primary-400 border border-primary-500/30' 
-                                : 'bg-surface-700/50 text-surface-400 border border-surface-600 hover:border-surface-500'
-                            }`}
-                          >
-                            Dotted
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Actions */}
-                    <div className="flex gap-3 pt-4 border-t border-surface-600/50">
-                      <button
-                        onClick={() => handleDeleteClick(shape.id, 'shape')}
-                        className="px-5 py-2.5 bg-error-500/20 text-error-400 rounded-xl text-sm font-medium border border-error-500/30 hover:bg-error-500/30 transition-all"
-                      >
-                        Delete
-                      </button>
-                      <button
-                        onClick={() => setEditingShapeId(null)}
-                        className="flex-1 px-5 py-2.5 bg-surface-600 text-surface-100 rounded-xl text-sm font-medium hover:bg-surface-500 transition-all"
-                      >
-                        Done
-                      </button>
+                  {/* Opacity */}
+                  <div>
+                    <label className="flex items-center justify-between text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">
+                      <span>{t('tools.settings.add-watermark.preview.opacity')}</span>
+                      <span className="text-primary-400 font-mono">{Math.round((opacity) * 100)}%</span>
+                    </label>
+                    <div className="flex gap-3 items-center">
+                      <input
+                        type="range"
+                        min="0"
+                        max="1"
+                        step="0.05"
+                        aria-label={t('tools.settings.add-watermark.preview.opacity')}
+                        value={opacity}
+                        onChange={(e) => updateShapeOverlay(shape.id, { opacity: parseFloat(e.target.value) })}
+                        className="min-w-0 flex-1 h-2 bg-surface-700 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary-500 [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:shadow-primary-500/30 [&::-webkit-slider-thumb]:cursor-pointer"
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="5"
+                        aria-label={t('tools.settings.add-watermark.preview.opacity')}
+                        value={Math.round(opacity * 100)}
+                        onChange={(e) => {
+                          const val = parseInt(e.target.value);
+                          if (!isNaN(val) && val >= 0 && val <= 100) {
+                            updateShapeOverlay(shape.id, { opacity: val / 100 });
+                          }
+                        }}
+                        className="w-20 px-3 py-2 bg-surface-700/50 border border-surface-600 rounded-xl text-sm text-surface-100 font-mono focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
+                      />
                     </div>
                   </div>
-                </div>
+
+                  {/* Line Style (for lines, arrows, rectangles, circles) */}
+                  {shape.type !== 'highlight' && (
+                    <div>
+                      <label className="block text-xs font-medium text-surface-300 mb-2 uppercase tracking-wider">{t('editor.inspector.lineStyle')}</label>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => updateShapeOverlay(shape.id, { dashArray: undefined })}
+                          className={`flex-1 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                            !shape.dashArray
+                              ? 'bg-primary-500/20 text-primary-400 border border-primary-500/30'
+                              : 'bg-surface-700/50 text-surface-400 border border-surface-600 hover:border-surface-500'
+                          }`}
+                        >
+                          {t('editor.inspector.solid')}
+                        </button>
+                        <button
+                          onClick={() => updateShapeOverlay(shape.id, { dashArray: [5, 5] })}
+                          className={`flex-1 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                            shape.dashArray?.join(',') === '5,5'
+                              ? 'bg-primary-500/20 text-primary-400 border border-primary-500/30'
+                              : 'bg-surface-700/50 text-surface-400 border border-surface-600 hover:border-surface-500'
+                          }`}
+                        >
+                          {t('editor.inspector.dashed')}
+                        </button>
+                        <button
+                          onClick={() => updateShapeOverlay(shape.id, { dashArray: [2, 2] })}
+                          className={`flex-1 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                            shape.dashArray?.join(',') === '2,2'
+                              ? 'bg-primary-500/20 text-primary-400 border border-primary-500/30'
+                              : 'bg-surface-700/50 text-surface-400 border border-surface-600 hover:border-surface-500'
+                          }`}
+                        >
+                          {t('editor.inspector.dotted')}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </OverlayInspector>
               )}
             </div>
           );
@@ -1917,16 +1981,19 @@ export default function AdvancedOverlayLayer({ pageId, pageWidth, pageHeight, zo
       )}
 
       {/* Confirm Delete Dialog */}
-      <ConfirmDialog
-        isOpen={deleteConfirm.isOpen}
-        title="Delete Item"
-        message={`Are you sure you want to delete this ${deleteConfirm.itemType}? This action cannot be undone.`}
-        confirmText="Delete"
-        cancelText="Cancel"
-        type="danger"
-        onConfirm={confirmDelete}
-        onCancel={() => setDeleteConfirm({ isOpen: false, itemId: null, itemType: 'text' })}
-      />
+      {deleteConfirm.isOpen && createPortal(
+        <ConfirmDialog
+          isOpen
+          title={t('editor.inspector.deleteItem')}
+          message={t('editor.inspector.deleteItemDescription')}
+          confirmText={t('editor.toolbar.delete')}
+          cancelText={t('editor.toolbar.confirmDelete.cancel')}
+          type="danger"
+          onConfirm={confirmDelete}
+          onCancel={() => setDeleteConfirm({ isOpen: false, itemId: null, itemType: 'text' })}
+        />,
+        document.body,
+      )}
     </div>
   );
 }

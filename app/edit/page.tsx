@@ -2,13 +2,12 @@
 
 import { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
 import { usePdfStore } from '../store/pdfStore';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { useAutosave } from '../hooks/useAutosave';
 import UploadArea from '../components/UploadArea';
 import Toolbar from '../components/Toolbar';
-import { FileText, X, PenSquare, Wrench } from 'lucide-react';
+import { FileText, PenSquare, Wrench } from 'lucide-react';
 import EditToolbar from '../components/EditToolbar';
 import ConfirmDialog from '../components/ConfirmDialog';
 import Header from '../components/Header';
@@ -18,7 +17,7 @@ import { useAppTranslations } from '../i18n/TranslationProvider';
 // Dynamic imports for PDF components - only load when needed
 const Thumbnails = dynamic(() => import('../components/Thumbnails'), {
   ssr: false,
-  loading: () => <div className="w-64 bg-surface-800/50 animate-pulse" />,
+  loading: () => <div className="hidden w-36 shrink-0 border-r border-surface-700/70 bg-surface-900 lg:block" />,
 });
 
 function PdfViewerLoading() {
@@ -42,19 +41,13 @@ const PdfViewer = dynamic(() => import('../components/PdfViewer'), {
   loading: () => <PdfViewerLoading />,
 });
 
-const ExportButton = dynamic(() => import('../components/ExportButton'), {
-  ssr: false,
-});
-
-const siteUrl = 'https://editorapdf.com';
-
 type ActiveTab = 'editor' | 'tools';
 
 export default function EditPage() {
   const { t } = useAppTranslations();
   const tr = (key: string, fallback: string) => (t(key) === key ? fallback : t(key));
-  const { pages, reset } = usePdfStore();
-  const hasPages = pages.length > 0;
+  const hasPages = usePdfStore((state) => state.pages.length > 0);
+  const reset = usePdfStore((state) => state.reset);
   const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>('editor');
 
@@ -77,14 +70,8 @@ export default function EditPage() {
 
   return (
     <>
-      <main className="h-screen h-[100dvh] flex flex-col" role="main">
-        <Header 
-          showCloseButton={hasPages}
-          onClose={() => setConfirmCloseOpen(true)}
-          closeButtonLabel={tr('edit.closePdf', 'Close PDF')}
-        />
-
-        {/* Main Content */}
+      <main className="flex h-screen h-[100dvh] min-w-0 flex-col">
+        {!hasPages && <Header />}
         {!hasPages ? (
           /* Empty State - Upload Area with Tabs */
           <div className="flex-1 flex flex-col overflow-auto">
@@ -153,17 +140,14 @@ export default function EditPage() {
             </div>
           </div>
         ) : (
-          /* Editor View */
-          <div className="flex-1 flex flex-col overflow-hidden">
-            <Toolbar />
+          <div data-editor-workspace className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface-950 pb-[env(safe-area-inset-bottom)]">
+            <Toolbar onClose={() => setConfirmCloseOpen(true)} />
             <EditToolbar />
-            
-            <div className="flex-1 flex overflow-hidden relative">
+
+            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:flex-row">
               <Thumbnails />
               <PdfViewer />
             </div>
-            
-            <ExportButton />
           </div>
         )}
 

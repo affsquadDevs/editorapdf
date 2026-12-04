@@ -1,232 +1,114 @@
 'use client';
 
 import { useState } from 'react';
-import { usePdfStore } from '../store/pdfStore';
-import ConfirmDialog from './ConfirmDialog';
+import dynamic from 'next/dynamic';
+import { FileText, Redo2, RotateCw, Trash2, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { MIN_EDITOR_ZOOM, usePdfStore } from '../store/pdfStore';
 import { useAppTranslations } from '../i18n/TranslationProvider';
+import ConfirmDialog from './ConfirmDialog';
+import type { ExportFeedback } from './ExportButton';
 
-export default function Toolbar() {
+const ExportButton = dynamic(() => import('./ExportButton'), { ssr: false });
+
+const controlClass = 'grid h-10 w-10 shrink-0 place-items-center rounded-lg text-surface-300 transition-colors hover:bg-surface-800 hover:text-white disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-surface-300';
+
+function formatFileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+export default function Toolbar({ onClose }: { onClose: () => void }) {
   const { t } = useAppTranslations();
-  const tr = (key: string, fallback: string) => (t(key) === key ? fallback : t(key));
-  const {
-    pages,
-    selectedPageId,
-    zoom,
-    setZoom,
-    rotatePage,
-    deletePage,
-    fileName,
-    fileSize,
-    extractTextOnLoad,
-    setExtractTextOnLoad,
-    undo,
-    redo,
-    history,
-    historyIndex,
-  } = usePdfStore();
+  const selectedPageId = usePdfStore((state) => state.selectedPageId);
+  const pageCount = usePdfStore((state) => state.pages.filter((page) => !page.deleted).length);
+  const fileName = usePdfStore((state) => state.fileName);
+  const fileSize = usePdfStore((state) => state.fileSize);
+  const zoom = usePdfStore((state) => state.zoom);
+  const setZoom = usePdfStore((state) => state.setZoom);
+  const canUndo = usePdfStore((state) => state.historyIndex > 0);
+  const canRedo = usePdfStore((state) => state.historyIndex < state.history.length - 1);
+  const undo = usePdfStore((state) => state.undo);
+  const redo = usePdfStore((state) => state.redo);
+  const rotatePage = usePdfStore((state) => state.rotatePage);
+  const deletePage = usePdfStore((state) => state.deletePage);
+  const [pageToDelete, setPageToDelete] = useState<string | null>(null);
+  const [exportFeedback, setExportFeedback] = useState<ExportFeedback | null>(null);
 
-  const selectedPage = pages.find((p) => p.id === selectedPageId);
-  const activePages = pages.filter((p) => !p.deleted);
-  const hasPages = pages.length > 0;
-
-  const [confirmDeletePageOpen, setConfirmDeletePageOpen] = useState(false);
-  const [cannotDeleteLastOpen, setCannotDeleteLastOpen] = useState(false);
-
-  const handleRotate = () => {
-    if (selectedPageId) {
-      rotatePage(selectedPageId, 90);
-    }
-  };
-
-  const handleDelete = () => {
-    if (selectedPageId && activePages.length > 1) {
-      setConfirmDeletePageOpen(true);
-    } else if (activePages.length === 1) {
-      setCannotDeleteLastOpen(true);
-    }
-  };
-
-  const handleZoomIn = () => setZoom(zoom + 0.25);
-  const handleZoomOut = () => setZoom(zoom - 0.25);
-
-  const formatFileSize = (bytes: number) => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-  };
+  const pageLabel = t(pageCount === 1 ? 'editor.toolbar.pageSingular' : 'editor.toolbar.pagePlural');
+  const fileDetails = `${formatFileSize(fileSize)} · ${pageCount} ${pageLabel}`;
+  const feedbackColor = exportFeedback?.kind === 'error'
+    ? 'text-error-400'
+    : exportFeedback?.kind === 'success'
+      ? 'text-success-400'
+      : 'text-surface-400';
 
   return (
     <>
-      <div className="glass border-b border-surface-700/50 px-2 sm:px-4 py-2 sm:py-3 overflow-x-auto">
-        <div className="flex items-center justify-between gap-2 sm:gap-4 min-w-max">
-          {/* File Info */}
-          <div className="flex items-center gap-2 sm:gap-4 flex-shrink-0">
-            {hasPages && (
-              <>
-                <div className="flex items-center gap-2 sm:gap-3">
-                  {/* File Icon */}
-                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-error-500/10 border border-error-500/20 flex items-center justify-center flex-shrink-0">
-                    <svg className="w-4 h-4 sm:w-5 sm:h-5 text-error-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-                    </svg>
-                  </div>
-                  
-                  <div className="hidden sm:block">
-                    <p className="text-sm font-medium text-surface-100 line-clamp-1 max-w-[200px]">
-                      {fileName}
-                    </p>
-                    <div className="flex items-center gap-2 text-xs text-surface-400">
-                      <span>{formatFileSize(fileSize)}</span>
-                      <span className="w-1 h-1 rounded-full bg-surface-600" />
-                      <span>
-                        {activePages.length} {activePages.length === 1
-                          ? tr('editor.toolbar.pageSingular', 'page')
-                          : tr('editor.toolbar.pagePlural', 'pages')}
-                      </span>
-                    </div>
-                  </div>
-                  {/* Mobile: Show only file name */}
-                  <div className="sm:hidden">
-                    <p className="text-xs font-medium text-surface-100 line-clamp-1 max-w-[120px]">
-                      {fileName}
-                    </p>
-                  </div>
-                </div>
-              </>
-            )}
+      <header className="relative z-20 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-surface-700/70 bg-surface-900 px-3 py-2.5 lg:flex-nowrap lg:px-5">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-primary-500/25 bg-primary-500/10 text-primary-300">
+            <FileText size={18} aria-hidden="true" />
           </div>
-
-          {/* Controls */}
-          <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
-            {/* Undo/Redo */}
-            {hasPages && (
-              <div className="toolbar-group">
-                <button
-                  onClick={undo}
-                  disabled={historyIndex <= 0}
-                  className="btn-icon-sm btn-ghost"
-                  title={tr('editor.toolbar.undo', 'Undo (Ctrl+Z)')}
-                >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
-                  </svg>
-                </button>
-                <button
-                  onClick={redo}
-                  disabled={historyIndex >= history.length - 1}
-                  className="btn-icon-sm btn-ghost"
-                  title={tr('editor.toolbar.redo', 'Redo (Ctrl+Shift+Z)')}
-                >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 15l6-6m0 0l-6-6m6 6H9a6 6 0 000 12h3" />
-                  </svg>
-                </button>
-              </div>
-            )}
-            
-            {/* Text Extraction Toggle (only before PDF is loaded) */}
-            {!hasPages && (
-              <label className="flex items-center gap-3 px-4 py-2 rounded-xl bg-surface-800/50 cursor-pointer group">
-                <input
-                  type="checkbox"
-                  checked={extractTextOnLoad}
-                  onChange={(e) => setExtractTextOnLoad(e.target.checked)}
-                  className="checkbox"
-                />
-                <span className="text-sm text-surface-300 group-hover:text-surface-100 transition-colors">
-                  {tr('editor.toolbar.extractText', 'Extract text from PDF')}
-                </span>
-              </label>
-            )}
-
-            {hasPages && (
-              <>
-                {/* Zoom Controls */}
-                <div className="toolbar-group">
-                  <button
-                    onClick={handleZoomOut}
-                    disabled={!hasPages || zoom <= 0.5}
-                    className="btn-icon-sm btn-ghost"
-                    title={tr('editor.toolbar.zoomOut', 'Zoom out')}
-                  >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607zM13.5 10.5h-6" />
-                    </svg>
-                  </button>
-                  
-                  <span className="px-2 sm:px-3 text-xs sm:text-sm font-medium text-surface-200 min-w-[3rem] sm:min-w-[4rem] text-center font-mono">
-                    {Math.round(zoom * 100)}%
-                  </span>
-                  
-                  <button
-                    onClick={handleZoomIn}
-                    disabled={!hasPages || zoom >= 3}
-                    className="btn-icon-sm btn-ghost"
-                    title={tr('editor.toolbar.zoomIn', 'Zoom in')}
-                  >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607zM10.5 7.5v6m3-3h-6" />
-                    </svg>
-                  </button>
-                </div>
-
-                {/* Divider */}
-                <div className="divider-vertical h-8 mx-1" />
-
-                {/* Rotate */}
-                <button
-                  onClick={handleRotate}
-                  disabled={!selectedPageId}
-                  className="btn-sm btn-secondary"
-                  title={tr('editor.toolbar.rotateTitle', 'Rotate page 90° clockwise')}
-                >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                  </svg>
-                  <span className="hidden sm:inline">{tr('editor.toolbar.rotate', 'Rotate')}</span>
-                </button>
-
-                {/* Delete */}
-                <button
-                  onClick={handleDelete}
-                  disabled={!selectedPageId || activePages.length <= 1}
-                  className="btn-sm btn-danger"
-                  title={tr('editor.toolbar.deleteTitle', 'Delete page')}
-                >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                  </svg>
-                  <span className="hidden sm:inline">{tr('editor.toolbar.delete', 'Delete')}</span>
-                </button>
-              </>
-            )}
+          <div className="min-w-0">
+            <h1 className="truncate text-sm font-semibold text-surface-100" title={fileName}>{fileName}</h1>
+            <p aria-live="polite" className="truncate text-xs" title={exportFeedback?.message ?? fileDetails}>
+              <span className={feedbackColor}>{exportFeedback?.message ?? fileDetails}</span>
+            </p>
           </div>
         </div>
-      </div>
+
+        <div className="order-last flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1 lg:order-none lg:w-auto lg:flex-nowrap lg:justify-start lg:gap-3">
+          <div className="flex items-center">
+            <button type="button" onClick={undo} disabled={!canUndo} className={controlClass} title={t('editor.toolbar.undo')} aria-label={t('editor.toolbar.undo')}>
+              <Undo2 size={17} aria-hidden="true" />
+            </button>
+            <button type="button" onClick={redo} disabled={!canRedo} className={controlClass} title={t('editor.toolbar.redo')} aria-label={t('editor.toolbar.redo')}>
+              <Redo2 size={17} aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="flex items-center rounded-lg border border-surface-700/70 bg-surface-950/45">
+            <button type="button" onClick={() => setZoom(zoom - 0.25)} disabled={zoom <= MIN_EDITOR_ZOOM} className={controlClass} title={t('editor.toolbar.zoomOut')} aria-label={t('editor.toolbar.zoomOut')}>
+              <ZoomOut size={17} aria-hidden="true" />
+            </button>
+            <span className="min-w-[3ch] text-center text-xs font-medium tabular-nums text-surface-200">{Math.round(zoom * 100)}%</span>
+            <button type="button" onClick={() => setZoom(zoom + 0.25)} disabled={zoom >= 3} className={controlClass} title={t('editor.toolbar.zoomIn')} aria-label={t('editor.toolbar.zoomIn')}>
+              <ZoomIn size={17} aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="flex items-center">
+            <button type="button" onClick={() => selectedPageId && rotatePage(selectedPageId, 90)} disabled={!selectedPageId} className={controlClass} title={t('editor.toolbar.rotateTitle')} aria-label={t('editor.toolbar.rotateTitle')}>
+              <RotateCw size={17} aria-hidden="true" />
+            </button>
+            <button type="button" onClick={() => setPageToDelete(selectedPageId)} disabled={!selectedPageId || pageCount <= 1} className={`${controlClass} enabled:hover:text-error-300`} title={t('editor.toolbar.deleteTitle')} aria-label={t('editor.toolbar.deleteTitle')}>
+              <Trash2 size={17} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2 lg:border-l lg:border-surface-700/70 lg:pl-3">
+          <ExportButton onFeedback={setExportFeedback} />
+          <button type="button" onClick={onClose} className="flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-surface-300 hover:bg-surface-800 hover:text-white" title={t('edit.closePdf')} aria-label={t('edit.closePdf')}>
+            <X size={19} aria-hidden="true" />
+            <span className="sr-only xl:not-sr-only">{t('edit.closePdf')}</span>
+          </button>
+        </div>
+      </header>
 
       <ConfirmDialog
-        isOpen={confirmDeletePageOpen}
-        title={tr('editor.toolbar.confirmDelete.title', 'Delete page?')}
-        message={tr('editor.toolbar.confirmDelete.message', 'Are you sure you want to delete this page? This action can be undone.')}
-        confirmText={tr('editor.toolbar.confirmDelete.confirm', 'Delete Page')}
-        cancelText={tr('editor.toolbar.confirmDelete.cancel', 'Cancel')}
+        isOpen={pageToDelete !== null}
+        title={t('editor.toolbar.confirmDelete.title')}
+        message={t('editor.toolbar.confirmDelete.message')}
+        confirmText={t('editor.toolbar.confirmDelete.confirm')}
+        cancelText={t('editor.toolbar.confirmDelete.cancel')}
         type="danger"
-        onCancel={() => setConfirmDeletePageOpen(false)}
+        onCancel={() => setPageToDelete(null)}
         onConfirm={() => {
-          if (selectedPageId) deletePage(selectedPageId);
-          setConfirmDeletePageOpen(false);
+          if (pageToDelete) deletePage(pageToDelete);
+          setPageToDelete(null);
         }}
-      />
-
-      <ConfirmDialog
-        isOpen={cannotDeleteLastOpen}
-        title={tr('editor.toolbar.cannotDelete.title', 'Cannot delete page')}
-        message={tr('editor.toolbar.cannotDelete.message', "You can't delete the last remaining page. A document must have at least one page.")}
-        confirmText={tr('editor.toolbar.cannotDelete.confirm', 'Understood')}
-        type="info"
-        showCancel={false}
-        onCancel={() => setCannotDeleteLastOpen(false)}
-        onConfirm={() => setCannotDeleteLastOpen(false)}
       />
     </>
   );

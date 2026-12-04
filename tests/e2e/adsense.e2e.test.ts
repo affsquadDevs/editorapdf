@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { chromium, type Browser } from 'playwright-core'
+import { chromium, type Browser, type BrowserContext } from 'playwright-core'
 import { BASE_URL } from '../helpers/browser'
 
 const upstream = new URL(BASE_URL)
@@ -24,6 +24,39 @@ beforeAll(async () => {
 })
 afterAll(async () => { await browser?.close() })
 
+async function mockAdSense(context: BrowserContext, origin: string) {
+  const adRequests: string[] = []
+
+  // Keep the browser's real document origin while serving app assets from loopback.
+  // Fulfill the ad loader with inert JS and abort all other external requests.
+  await context.route('**/*', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.origin === origin) {
+      // Only HTML and scripts are needed to hydrate this page. In particular,
+      // Chrome may cancel a favicon request while Playwright is proxying it.
+      if (!['document', 'script'].includes(request.resourceType())) return route.abort()
+      url.protocol = upstream.protocol
+      url.host = upstream.host
+      const response = await route.fetch({ url: url.href, maxRedirects: 0, maxRetries: 1 })
+      return route.fulfill({ response })
+    }
+    if (/(^|\.)(googlesyndication\.com|doubleclick\.net|adservice\.google\.com|googleadservices\.com)$/.test(url.hostname)) {
+      adRequests.push(url.href)
+    }
+    if (url.href === loader) {
+      return route.fulfill({
+        contentType: 'application/javascript',
+        headers: { 'access-control-allow-origin': origin },
+        body: 'window.__adsenseMockLoaded = true',
+      })
+    }
+    return route.abort()
+  })
+
+  return adRequests
+}
+
 it.each([
   productionOrigin,
   'https://editorapdf.com:8443',
@@ -39,34 +72,8 @@ it.each([
   'https://staging.editorapdf.com',
 ])('loads AdSense only when eligible on %s', async (origin) => {
   const context = await browser.newContext({ serviceWorkers: 'block' })
-  const adRequests: string[] = []
   try {
-    // Keep the browser's real document origin while serving app assets from loopback.
-    // Fulfill the ad loader with inert JS and abort all other external requests.
-    await context.route('**/*', async (route) => {
-      const request = route.request()
-      const url = new URL(request.url())
-      if (url.origin === origin) {
-        // Only HTML and scripts are needed to hydrate this page. In particular,
-        // Chrome may cancel a favicon request while Playwright is proxying it.
-        if (!['document', 'script'].includes(request.resourceType())) return route.abort()
-        url.protocol = upstream.protocol
-        url.host = upstream.host
-        const response = await route.fetch({ url: url.href, maxRedirects: 0, maxRetries: 1 })
-        return route.fulfill({ response })
-      }
-      if (/(^|\.)(googlesyndication\.com|doubleclick\.net|adservice\.google\.com|googleadservices\.com)$/.test(url.hostname)) {
-        adRequests.push(url.href)
-      }
-      if (url.href === loader) {
-        return route.fulfill({
-          contentType: 'application/javascript',
-          headers: { 'access-control-allow-origin': origin },
-          body: 'window.__adsenseMockLoaded = true',
-        })
-      }
-      return route.abort()
-    })
+    const adRequests = await mockAdSense(context, origin)
 
     const page = await context.newPage()
     const response = await page.goto(`${origin}/en`, { waitUntil: 'networkidle' })
@@ -92,6 +99,62 @@ it.each([
       expect(await hint.count()).toBe(0)
       expect(adRequests).toEqual([])
     }
+  } finally {
+    await context.unrouteAll({ behavior: 'wait' })
+    await context.close()
+  }
+})
+
+it('keeps direct editor visits free of AdSense and the public footer', async () => {
+  const context = await browser.newContext({ serviceWorkers: 'block' })
+  try {
+    const adRequests = await mockAdSense(context, productionOrigin)
+    const page = await context.newPage()
+    const response = await page.goto(`${productionOrigin}/fr/edit`, { waitUntil: 'networkidle' })
+
+    expect(response?.status()).toBe(200)
+    expect(await page.locator('#adsense-script').count()).toBe(0)
+    expect(await page.locator(`link[href="${adOrigin}"]`).count()).toBe(0)
+    expect(await page.locator('footer a[href="/fr/privacy-policy"]').count()).toBe(0)
+    expect(adRequests).toEqual([])
+  } finally {
+    await context.unrouteAll({ behavior: 'wait' })
+    await context.close()
+  }
+})
+
+it.skipIf(!isProductionDeployment).each([
+  ['/en', 'section[aria-labelledby="hero-heading"] a[href="/en/edit"]'],
+  ['/en/blog/how-to-edit-a-pdf-online', 'article a[href="/en/edit"]'],
+])('starts an ad-free document when entering the editor from %s', async (source, link) => {
+  const context = await browser.newContext({ serviceWorkers: 'block' })
+  try {
+    const adRequests = await mockAdSense(context, productionOrigin)
+    const page = await context.newPage()
+    await page.goto(`${productionOrigin}${source}`, { waitUntil: 'networkidle' })
+    await page.waitForFunction('window.__adsenseMockLoaded === true')
+
+    const editor = `${productionOrigin}/en/edit`
+    await Promise.all([
+      page.waitForResponse(response => response.url() === editor && response.request().resourceType() === 'document'),
+      page.locator(link).first().click(),
+    ])
+    await page.waitForURL(editor, { waitUntil: 'networkidle' })
+
+    expect(await page.evaluate('window.__adsenseMockLoaded === undefined')).toBe(true)
+    expect(await page.locator('#adsense-script').count()).toBe(0)
+    expect(adRequests).toEqual([loader])
+
+    await page.goBack({ waitUntil: 'networkidle' })
+    await page.waitForURL(`${productionOrigin}${source}`)
+    await page.waitForFunction('window.__adsenseMockLoaded === true')
+    const adRequestsBeforeForward = adRequests.length
+
+    await page.goForward({ waitUntil: 'networkidle' })
+    await page.waitForURL(editor)
+    expect(await page.evaluate('window.__adsenseMockLoaded === undefined')).toBe(true)
+    expect(await page.locator('#adsense-script').count()).toBe(0)
+    expect(adRequests).toHaveLength(adRequestsBeforeForward)
   } finally {
     await context.unrouteAll({ behavior: 'wait' })
     await context.close()

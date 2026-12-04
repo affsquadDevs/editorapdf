@@ -36,11 +36,15 @@ export default function UploadArea() {
       setIsLoading(true);
       
       try {
-        // Create object URL for the file
-        const fileUrl = URL.createObjectURL(file);
-        
         // Load PDF document
         const pdfDoc = await loadPdfDocument(file);
+        // PDF.js can open owner-protected files that the editor cannot export.
+        if (await pdfDoc.getPermissions()) {
+          await pdfDoc.destroy();
+          setError(t('limits.encrypted'));
+          setIsLoading(false);
+          return;
+        }
         const pagesInfo = await getPdfPagesInfo(pdfDoc);
         
         // Create pages array with optional text extraction
@@ -90,7 +94,7 @@ export default function UploadArea() {
         );
         
         // Update store
-        setOriginalFile(file, fileUrl);
+        setOriginalFile(file, URL.createObjectURL(file));
         setPages(pages);
         setSelectedPageId(pages[0]?.id || null);
         
