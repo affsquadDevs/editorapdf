@@ -170,8 +170,8 @@ export const BLOG_POSTS: BlogPost[] = [
   },
   {
     slug: 'how-to-convert-pdf-to-csv-online',
-    title: 'How to Convert PDF to CSV Online',
-    description: 'Extract tabular data from PDFs to CSV files — free online converter.',
+    title: 'How to Convert PDF to CSV Online for Free',
+    description: 'Extract tables from selectable PDFs and review the CSV before importing it into a spreadsheet.',
     tags: ['Converter', 'Guide'],
   },
   {

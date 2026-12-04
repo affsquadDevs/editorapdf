@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next'
-import { defaultLocale, supportedLocales } from '../i18n/config'
+import { supportedLocales, type AppLocale } from '../i18n/config'
 import { MIGRATED_BLOG_SLUGS } from './data/blog/migrated'
 import { getBlogPost } from './data/blog/registry'
 import { toolsMeta } from './data/toolsMeta'
@@ -18,9 +18,10 @@ const mainPaths = [
   '/your-files-stay-private',
 ]
 
-function localizedEntries(path: string, lastModified?: string): MetadataRoute.Sitemap {
+function localizedEntries(path: string, getLastModified?: (locale: AppLocale) => string | undefined): MetadataRoute.Sitemap {
   return supportedLocales.map((locale) => {
     const { canonical, languages } = localeAlternates(locale, path)
+    const lastModified = getLastModified?.(locale)
     return {
       url: canonical,
       alternates: { languages },
@@ -34,9 +35,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     const post = getBlogPost(slug)
     if (!post) return []
 
-    const article = post.schemas(defaultLocale).find((schema) => typeof schema.dateModified === 'string')
-    const lastModified = article?.dateModified
-    return localizedEntries(`/blog/${slug}`, typeof lastModified === 'string' ? lastModified : undefined)
+    return localizedEntries(`/blog/${slug}`, (locale) => {
+      const article = post.schemas(locale).find((schema) => typeof schema.dateModified === 'string')
+      return typeof article?.dateModified === 'string' ? article.dateModified : undefined
+    })
   })
 
   // The noindex editor (/edit) is intentionally excluded.

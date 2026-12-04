@@ -599,6 +599,15 @@ export function Article({ locale }: { locale: AppLocale }) {
             <p className="text-lg text-surface-400">
               {c.intro2}
             </p>
+            {locale === 'en' && (
+              <p className="mt-4 text-surface-300">
+                Need a CSV for a data import? Follow the{' '}
+                <Link href={L('/blog/how-to-convert-pdf-to-csv-online')} className="text-primary-400 underline underline-offset-4">
+                  guide to converting PDF tables to CSV
+                </Link>{' '}
+                to export directly from the PDF.
+              </p>
+            )}
           </div>
 
           {/* Article Content */}
