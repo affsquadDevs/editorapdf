@@ -836,7 +836,7 @@ function EnglishGuide() {
 
       <section>
         <h2 className={headingClass}>What if the PDF is a scan?</h2>
-        <p>Image-only pages need a selectable text layer first. Use the <Link className={linkClass} href="/en/tools/ocr">OCR tool to make a searchable PDF</Link>, then use that PDF in the CSV converter. OCR can misread digits or punctuation, so compare important values with the scan.</p>
+        <p>Image-only pages need a selectable text layer first. Run optical character recognition (OCR) with a tool that exports a searchable PDF. Check that you can copy text from the table in the new PDF, then convert it to CSV. Compare important values with the scan because OCR can misread digits or punctuation.</p>
       </section>
 
       <section>
