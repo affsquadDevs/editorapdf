@@ -1,8 +1,8 @@
 import type { AppLocale } from '../../../../i18n/config'
 
-// Translated string maps for how-to-convert-pdf-to-csv-online. Keys mirror C.en; missing keys fall back to en.
+// Translated string maps for how-to-convert-pdf-to-csv-online. Used by the localized article template.
 // Machine-translated, validated for key parity.
-export const TRANSLATIONS: Partial<Record<AppLocale, Record<string, string>>> = {
+export const TRANSLATIONS: Record<Exclude<AppLocale, "en">, Record<string, string>> = {
   "uk": {
     "metaTitle": "Як конвертувати PDF у CSV онлайн (покрокова інструкція)",
     "metaDesc": "Видобувайте таблиці з PDF-файлів і миттєво конвертуйте їх у формат CSV. Перетворюйте дані PDF на готові для редагування файли електронних таблиць за лічені хвилини.",

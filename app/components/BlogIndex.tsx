@@ -134,8 +134,8 @@ const C: Record<AppLocale, Content> = {
     imagesDesc: 'Learn how to convert images to PDF format online. Free, secure, and easy-to-use image to PDF converter. Combine multiple images into one PDF document.',
 
     // Card: How to Convert PDF to CSV
-    csvTitle: 'How to Convert PDF to CSV Online',
-    csvDesc: 'Learn how to convert PDF files to CSV format online. Free, secure, and easy-to-use PDF to CSV converter. Extract tables and data from PDFs to spreadsheets.',
+    csvTitle: 'How to Convert PDF to CSV Online for Free',
+    csvDesc: 'Extract tables from a PDF, choose which pages to convert, and check your CSV before importing it into a spreadsheet.',
 
     // Card: How to Convert PDF to Excel
     excelTitle: 'How to Convert PDF to Excel Online',
