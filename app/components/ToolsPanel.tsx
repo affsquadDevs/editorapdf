@@ -299,7 +299,7 @@ const colorMap: Record<string, { bg: string; border: string; text: string; iconB
   info:    { bg: 'bg-info-500/5',    border: 'border-info-500/20',    text: 'text-info-400',    iconBg: 'bg-info-500/15',    hoverBorder: 'hover:border-info-500/40' },
 };
 
-export default function ToolsPanel() {
+export default function ToolsPanel({ children }: { children?: React.ReactNode }) {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const { t, locale } = useAppTranslations();
   const tr = (key: string, fallback: string) => t(key) === key ? fallback : t(key);
@@ -327,6 +327,8 @@ export default function ToolsPanel() {
           </span>
         </p>
       </div>
+
+      {children}
 
       {/* Category Filter */}
       <div className="flex flex-wrap items-center justify-center gap-2 mb-8">
