@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import Script from 'next/script';
 import Header from '../../components/Header';
 import ToolsPanel from '../../components/ToolsPanel';
@@ -8,6 +9,39 @@ import { getMessages } from '../../i18n/messages';
 import { getOgLocale } from '../../lib/seo';
 
 const siteUrl = 'https://editorapdf.com';
+
+function EnglishToolComparison() {
+  const toolLink = 'font-medium text-primary-300 underline underline-offset-2';
+
+  return (
+    <section aria-labelledby="choose-pdf-tool" className="mb-8 rounded-2xl border border-surface-700/50 bg-surface-800/40 p-5 sm:p-6">
+      <h2 id="choose-pdf-tool" className="mb-4 text-lg font-semibold text-white">Choose a PDF tool by the result you need</h2>
+      <div className="grid gap-5 md:grid-cols-3">
+        <div>
+          <h3 className="mb-2 font-semibold text-white">Share selected pages</h3>
+          <p className="text-sm leading-relaxed text-surface-300">
+            Use <Link className={toolLink} href="/en/tools/extract-pages">Extract Pages</Link> to put pages 2 and 5 in one PDF.
+            Use <Link className={toolLink} href="/en/tools/split">Split PDF</Link> to save chapters as separate PDFs by page range or divide a document into equal page counts, with a shorter final part when needed.
+          </p>
+        </div>
+        <div>
+          <h3 className="mb-2 font-semibold text-white">Reuse table data</h3>
+          <p className="text-sm leading-relaxed text-surface-300">
+            Use <Link className={toolLink} href="/en/tools/pdf-to-csv">PDF to CSV</Link> for an import file or <Link className={toolLink} href="/en/tools/pdf-to-excel">PDF to Excel</Link> for an XLSX workbook with a sheet per converted page.
+            Both need selectable text. Run OCR on image-only scans first and check the exported columns against the PDF.
+          </p>
+        </div>
+        <div>
+          <h3 className="mb-2 font-semibold text-white">Prepare a reviewed PDF for sharing</h3>
+          <p className="text-sm leading-relaxed text-surface-300">
+            Use <Link className={toolLink} href="/en/tools/flatten">Flatten PDF</Link> to make filled form values or visible markups part of the page.
+            Use <Link className={toolLink} href="/en/tools/remove-annotations">Remove Annotations</Link> when comments and highlights should disappear from the shared copy.
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export function generateMetadata({
   params,
@@ -111,7 +145,9 @@ export default function LocaleToolsPage({
         <Header />
         <div className="flex-1 flex items-center justify-center p-6">
           <div className="max-w-5xl w-full">
-            <ToolsPanel />
+            <ToolsPanel>
+              {locale === 'en' && <EnglishToolComparison />}
+            </ToolsPanel>
           </div>
         </div>
       </main>
