@@ -1,3 +1,4 @@
+import * as oddEvenScan from './english/separate-odd-and-even-pages-in-a-scanned-pdf'
 import type { BlogPostModule } from './types'
 import * as howToEditAPdfOnline from './posts/how-to-edit-a-pdf-online'
 import * as howToDeletePagesFromPdf from './posts/how-to-delete-pages-from-pdf'
@@ -39,6 +40,10 @@ import * as howToCropPdfPagesOnline from './posts/how-to-crop-pdf-pages-online'
 import * as howToFlattenPdfOnline from './posts/how-to-flatten-pdf-online'
 import * as howToEditTextInAPdfOnline from './posts/how-to-edit-text-in-a-pdf-online'
 import * as howToAnnotateAPdfOnline from './posts/how-to-annotate-a-pdf-online'
+
+export const ENGLISH_ONLY_POSTS: Record<string, BlogPostModule> = {
+  [oddEvenScan.slug]: oddEvenScan,
+}
 
 // slug → post module. Add an entry here (and to MIGRATED_BLOG_SLUGS) when a post is
 // migrated to the locale-aware route. Static imports keep every post in the SSG bundle.
@@ -86,5 +91,5 @@ export const BLOG_POST_REGISTRY: Record<string, BlogPostModule> = {
 }
 
 export function getBlogPost(slug: string): BlogPostModule | undefined {
-  return BLOG_POST_REGISTRY[slug]
+  return BLOG_POST_REGISTRY[slug] ?? ENGLISH_ONLY_POSTS[slug]
 }

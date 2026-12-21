@@ -38,6 +38,15 @@ export default function RelatedArticles({ toolId, locale: routeLocale, limit = 3
           </h2>
         </div>
 
+        {locale === 'en' && (toolId === 'split' || toolId === 'extract-pages') && (
+          <p className="mb-5 text-surface-200">
+            Scanned both sides of a stack?{' '}
+            <Link className="text-primary-300 underline" href="/en/blog/separate-odd-and-even-pages-in-a-scanned-pdf">
+              Separate odd and even pages into two PDFs
+            </Link>{' '}
+            and check that each back matches its front.
+          </p>
+        )}
         <ul className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {posts.map((post) => {
             const metadata = getBlogPost(post.slug)?.meta(locale);
