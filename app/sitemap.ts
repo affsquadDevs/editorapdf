@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { supportedLocales, type AppLocale } from '../i18n/config'
 import { MIGRATED_BLOG_SLUGS } from './data/blog/migrated'
-import { getBlogPost } from './data/blog/registry'
+import { ENGLISH_ONLY_POSTS, getBlogPost } from './data/blog/registry'
 import { toolsMeta } from './data/toolsMeta'
 import { localeAlternates, siteUrl } from './lib/seo'
 
@@ -46,6 +46,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...mainPaths.flatMap((path) => localizedEntries(path)),
     ...Object.keys(toolsMeta).flatMap((toolId) => localizedEntries(`/tools/${toolId}`)),
     ...blogEntries,
+    ...Object.keys(ENGLISH_ONLY_POSTS).map((slug) => ({ url: `${siteUrl}/en/blog/${slug}` })),
     { url: `${siteUrl}/site-index` },
   ]
 }
