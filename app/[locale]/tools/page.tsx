@@ -22,6 +22,7 @@ function EnglishToolComparison() {
           <p className="text-sm leading-relaxed text-surface-300">
             Use <Link className={toolLink} href="/en/tools/extract-pages">Extract Pages</Link> to put pages 2 and 5 in one PDF.
             Use <Link className={toolLink} href="/en/tools/split">Split PDF</Link> to save chapters as separate PDFs by page range or divide a document into equal page counts, with a shorter final part when needed.
+            To save a scan as two PDFs, <Link className={toolLink} href="/en/blog/separate-odd-and-even-pages-in-a-scanned-pdf">group odd and even pages separately</Link>.
           </p>
         </div>
         <div>
