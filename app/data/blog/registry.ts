@@ -1,3 +1,4 @@
+import * as splitEveryN from './english/split-pdf-every-n-pages'
 import * as oddEvenScan from './english/separate-odd-and-even-pages-in-a-scanned-pdf'
 import type { BlogPostModule } from './types'
 import * as howToEditAPdfOnline from './posts/how-to-edit-a-pdf-online'
@@ -42,6 +43,7 @@ import * as howToEditTextInAPdfOnline from './posts/how-to-edit-text-in-a-pdf-on
 import * as howToAnnotateAPdfOnline from './posts/how-to-annotate-a-pdf-online'
 
 export const ENGLISH_ONLY_POSTS: Record<string, BlogPostModule> = {
+  [splitEveryN.slug]: splitEveryN,
   [oddEvenScan.slug]: oddEvenScan,
 }
 

@@ -38,6 +38,14 @@ export default function RelatedArticles({ toolId, locale: routeLocale, limit = 3
           </h2>
         </div>
 
+        {locale === 'en' && (toolId === 'split' || toolId === 'split-by-size') && (
+          <p className="mb-5 text-surface-200">
+            Need a set number of pages per file?{' '}
+            <Link className="text-primary-300 underline" href="/en/blog/split-pdf-every-n-pages">
+              Split a PDF every three pages and check the shorter last file
+            </Link>.
+          </p>
+        )}
         {locale === 'en' && (toolId === 'split' || toolId === 'extract-pages') && (
           <p className="mb-5 text-surface-200">
             Scanned both sides of a stack?{' '}
