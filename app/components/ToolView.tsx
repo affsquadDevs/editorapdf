@@ -287,7 +287,7 @@ const RASTER_DPI_LABELS: Record<RasterDpi, string> = { 100: 'Draft (100 DPI)', 1
 
 export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps) {
   const TitleTag = titleAs;
-  const { t } = useAppTranslations();
+  const { locale, t } = useAppTranslations();
   const tr = useCallback((key: string, fallback: string) => (t(key) === key ? fallback : t(key)), [t]);
   const [files, setFiles] = useState<File[]>([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -3439,42 +3439,44 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
       </div>
 
       {/* Steps indicator */}
-      <div className="mb-6 p-4 rounded-xl bg-surface-800/40 border border-surface-700/50">
-        <div className="flex items-start gap-3">
-          <CheckCircle size={20} strokeWidth={2} className="text-primary-400 flex-shrink-0 mt-0.5" />
-          <div className="flex-1">
-            <p className="text-sm font-medium text-surface-200 mb-2">{tr('tools.view.howItWorks', 'How it works:')}</p>
-            <ol className="space-y-1">
-              {config.steps.map((step, idx) => (
-                <li key={idx} className="flex items-center gap-2 text-sm text-surface-400">
-                  <span className={`
-                    flex-shrink-0 w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center
-                    ${idx === 0 && files.length > 0 ? 'bg-success-500/20 text-success-400' : ''}
-                    ${idx === 0 && files.length === 0 ? 'bg-primary-500/20 text-primary-400' : ''}
-                    ${idx === 1 && files.length > 0 && !isComplete ? 'bg-primary-500/20 text-primary-400' : ''}
-                    ${idx === 1 && (files.length === 0 || isComplete) ? 'bg-surface-700/50 text-surface-500' : ''}
-                    ${idx === 2 && isComplete ? 'bg-success-500/20 text-success-400' : ''}
-                    ${idx === 2 && !isComplete ? 'bg-surface-700/50 text-surface-500' : ''}
-                  `}>
-                    {(idx === 0 && files.length > 0) || (idx === 2 && isComplete) ? (
-                      <CircleCheck size={12} strokeWidth={3} />
-                    ) : (
-                      idx + 1
-                    )}
-                  </span>
-                  <span className={
-                    (idx === 0 && files.length > 0) || (idx === 2 && isComplete)
-                      ? 'text-success-400 line-through'
-                      : ''
-                  }>
-                    {tr(`tools.view.${tool.id}.steps.${idx + 1}`, step)}
-                  </span>
-                </li>
-              ))}
-            </ol>
+      {(tool.id !== 'split' || locale !== 'en') && (
+        <div className="mb-6 p-4 rounded-xl bg-surface-800/40 border border-surface-700/50">
+          <div className="flex items-start gap-3">
+            <CheckCircle size={20} strokeWidth={2} className="text-primary-400 flex-shrink-0 mt-0.5" />
+            <div className="flex-1">
+              <p className="text-sm font-medium text-surface-200 mb-2">{tr('tools.view.howItWorks', 'How it works:')}</p>
+              <ol className="space-y-1">
+                {config.steps.map((step, idx) => (
+                  <li key={idx} className="flex items-center gap-2 text-sm text-surface-400">
+                    <span className={`
+                      flex-shrink-0 w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center
+                      ${idx === 0 && files.length > 0 ? 'bg-success-500/20 text-success-400' : ''}
+                      ${idx === 0 && files.length === 0 ? 'bg-primary-500/20 text-primary-400' : ''}
+                      ${idx === 1 && files.length > 0 && !isComplete ? 'bg-primary-500/20 text-primary-400' : ''}
+                      ${idx === 1 && (files.length === 0 || isComplete) ? 'bg-surface-700/50 text-surface-500' : ''}
+                      ${idx === 2 && isComplete ? 'bg-success-500/20 text-success-400' : ''}
+                      ${idx === 2 && !isComplete ? 'bg-surface-700/50 text-surface-500' : ''}
+                    `}>
+                      {(idx === 0 && files.length > 0) || (idx === 2 && isComplete) ? (
+                        <CircleCheck size={12} strokeWidth={3} />
+                      ) : (
+                        idx + 1
+                      )}
+                    </span>
+                    <span className={
+                      (idx === 0 && files.length > 0) || (idx === 2 && isComplete)
+                        ? 'text-success-400 line-through'
+                        : ''
+                    }>
+                      {tr(`tools.view.${tool.id}.steps.${idx + 1}`, step)}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Completed state */}
       {isComplete ? (

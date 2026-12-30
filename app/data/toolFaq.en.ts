@@ -11,11 +11,8 @@ export const toolFaqEn: Record<string, FAQItem[]> = {
     { question: "Is the Merge PDF tool free to use?", answer: "Completely free, with no signup or account required. You can combine unlimited PDFs as often as you like at no cost, and there are no watermarks added to your merged document." },
   ],
   "split": [
-    { question: "How do I split a PDF into separate files?", answer: "Load your PDF and choose a split method: custom page ranges, a fixed page count, or splitting at every N pages. The tool then divides the document into smaller files instantly, each keeping the original text, images, and formatting quality." },
-    { question: "What split methods does this tool support?", answer: "You can split by custom page ranges to extract specific sections, by a fixed number of pages per file, or at every N pages. This flexibility lets you break a long report into chapters or pull out exactly the pages you need." },
-    { question: "Can splitting help me meet email attachment size limits?", answer: "Yes. Breaking a large PDF into smaller files is a common way to fit documents under email or upload size restrictions. Split the file into manageable pieces, then send each part separately without losing any quality." },
-    { question: "Will splitting reduce the quality of my PDF?", answer: "No. Each resulting file preserves the same text clarity, images, and formatting as the source PDF. The split operation simply separates pages rather than recompressing them, so every output matches the original document's quality." },
-    { question: "Do my documents get uploaded when I split a PDF?", answer: "Never. The entire split runs inside your browser, so your file stays on your device the whole time. Nothing is sent to a server, which keeps confidential or sensitive material fully private." },
+    { question: "Which pages are included in a range?", answer: "Both endpoints are included. Count from the first PDF page, including any cover. Pages outside your ranges are left out of the downloads." },
+    { question: "How do I download the split files?", answer: "Choose Split PDF, then Download Split Files. Your browser saves each PDF separately and may ask you to allow multiple downloads." },
   ],
   "delete-pages": [
     { question: "How do I delete pages from a PDF?", answer: "Select the pages you want gone, and the tool builds a new PDF without them while leaving the rest of your content intact. You can remove a single page, several pages, or whole ranges in one operation, then download the cleaned file." },

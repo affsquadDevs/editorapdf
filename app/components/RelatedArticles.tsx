@@ -38,7 +38,7 @@ export default function RelatedArticles({ toolId, locale: routeLocale, limit = 3
           </h2>
         </div>
 
-        {locale === 'en' && (toolId === 'split' || toolId === 'split-by-size') && (
+        {locale === 'en' && toolId === 'split-by-size' && (
           <p className="mb-5 text-surface-200">
             Need a set number of pages per file?{' '}
             <Link className="text-primary-300 underline" href="/en/blog/split-pdf-every-n-pages">
