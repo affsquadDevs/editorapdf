@@ -5,6 +5,7 @@ import type { PdfTool } from './ToolsPanel';
 import { allTools } from './ToolsPanel';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { useAppTranslations } from '../i18n/TranslationProvider';
+import SplitToolInfo from './SplitToolInfo';
 
 interface ToolInfoProps {
   tool: PdfTool;
@@ -207,6 +208,8 @@ const toolInfo: Record<string, {
 
 export default function ToolInfo({ tool }: ToolInfoProps) {
   const { t, locale } = useAppTranslations();
+  if (tool.id === 'split' && locale === 'en') return <SplitToolInfo />;
+
   const tr = (key: string, fallback: string) => (t(key) === key ? fallback : t(key));
   const info = toolInfo[tool.id];
   
