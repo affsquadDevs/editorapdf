@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import type { Browser } from 'playwright-core';
-import { launchBrowser } from '../helpers/browser';
+import type { Browser, FileChooser } from 'playwright-core';
+import { BASE_URL, launchBrowser } from '../helpers/browser';
 import { makePdf, pageTexts } from '../helpers/fixtures';
 import { makeEncryptedPdf, CORRUPT_PDF } from '../unit/organize-a.helpers';
 import { openSession, appErrors, pdfUpload, addSplitRange, rangeWarning, isRunEnabled, startOver } from './organize-a.helpers';
@@ -17,6 +17,45 @@ async function openWith(pages: number, name = 'report.pdf') {
 }
 
 describe('split tool page', () => {
+  it.each([
+    { locale: 'en', back: 'Back to Tools', choose: 'Choose File', width: 1440, height: 900 },
+    { locale: 'es', back: 'Volver a herramientas', choose: 'Elegir archivo', width: 390, height: 844 },
+  ])('opens the file picker by keyboard in $locale', async ({ locale, back, choose, width, height }) => {
+    const origin = new URL(BASE_URL).origin;
+    const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block' });
+    try {
+      await context.route('**/*', (route) => {
+        const request = route.request();
+        return new URL(request.url()).origin === origin && request.method() === 'GET'
+          ? route.continue()
+          : route.abort();
+      });
+      const page = await context.newPage();
+      const pickers: FileChooser[] = [];
+      page.on('filechooser', (picker) => pickers.push(picker));
+      const response = await page.goto(`${BASE_URL}/${locale}/tools/split`, { waitUntil: 'networkidle' });
+      expect(response?.ok()).toBe(true);
+
+      await page.getByRole('button', { name: back, exact: true }).focus();
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => document.activeElement?.id)).toBe('tool-file-input-split');
+      expect(await page.getByLabel(choose, { exact: true }).getAttribute('type')).toBe('file');
+      const uploadLabel = page.locator('label[for="tool-file-input-split"]');
+      expect(await uploadLabel.evaluate((label) => getComputedStyle(label).boxShadow)).not.toBe('none');
+
+      await page.keyboard.press('Enter');
+      await expect.poll(() => pickers.length, { timeout: 5000 }).toBe(1);
+      await pickers[0].setFiles({
+        name: 'keyboard.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from(await makePdf({ pages: 2 })),
+      });
+      await page.getByRole('spinbutton').waitFor({ state: 'visible' });
+    } finally {
+      await context.close();
+    }
+  });
+
   it('splits a 6-page PDF into three files with the documented names and the right pages', async () => {
     const s = await openWith(6);
     await addSplitRange(s.page, 1, 2);

@@ -3414,6 +3414,9 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
   ) : null;
 
   const resultLabel = tr(`tools.view.${tool.id}.resultLabel`, config.resultLabel);
+  const chooseFileLabel = config.acceptMultiple
+    ? tr('tools.view.chooseFiles', 'Choose Files')
+    : tr('tools.view.chooseFile', 'Choose File');
 
   return (
     <div className="w-full max-w-3xl mx-auto animate-fade-in" >
@@ -3677,13 +3680,17 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
                 e.target.value = '';
                 handleFiles(picked);
               }}
-              className="hidden"
+              className={tool.id === 'split' ? 'sr-only peer' : 'hidden'}
+              aria-label={tool.id === 'split' ? chooseFileLabel : undefined}
               id={`tool-file-input-${tool.id}`}
               multiple={config.acceptMultiple}
               disabled={isProcessing}
             />
 
-            <label htmlFor={`tool-file-input-${tool.id}`} className="cursor-pointer w-full">
+            <label
+              htmlFor={`tool-file-input-${tool.id}`}
+              className="w-full cursor-pointer rounded-lg peer-focus-visible:ring-2 peer-focus-visible:ring-primary-400 peer-focus-visible:ring-offset-4 peer-focus-visible:ring-offset-surface-900"
+            >
               <div className="space-y-4 text-center">
                 <div className={`
                   relative w-16 h-16 mx-auto rounded-2xl transition-all duration-300
@@ -3710,7 +3717,7 @@ export default function ToolView({ tool, onBack, titleAs = 'h2' }: ToolViewProps
 
                 <span className="btn btn-md btn-primary inline-flex font-semibold">
                   <Upload size={16} strokeWidth={2} />
-                  {config.acceptMultiple ? tr('tools.view.chooseFiles', 'Choose Files') : tr('tools.view.chooseFile', 'Choose File')}
+                  {chooseFileLabel}
                 </span>
               </div>
             </label>
