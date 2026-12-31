@@ -37,8 +37,11 @@ export default function LocalizedToolPage({ faq }: { faq: ReactNode }) {
     );
   }
 
+  // Keep the Split PDF controls near the header when a narrow viewport is unusually tall.
+  const minHeight = tool.id === 'split' ? 'md:min-h-screen' : 'min-h-screen';
+
   return (
-    <main className="min-h-screen flex flex-col">
+    <main className={`flex flex-col ${minHeight}`}>
       <Header />
       <div className="flex-1 flex items-center justify-center px-6 pt-6 pb-6">
         <ToolView
